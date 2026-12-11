@@ -11,7 +11,7 @@ const WALLPAPERS = {
   Dune: 'linear-gradient(170deg,#e8dccb 0%,#d6c4ab 60%,#c2ab8d 100%)',
 };
 const ACCENTS = ['#3b82f6', '#6366f1', '#14b8a6', '#22c55e', '#f59e0b', '#ef4444', '#ec4899', '#71717a'];
-const DEFAULT_DOCK = ['assistant', 'browser', 'files', 'terminal', 'games', 'vm', 'store', 'settings'];
+const DEFAULT_DOCK = ['assistant', 'browser', 'files', 'terminal', 'games', 'vm', 'run', 'store', 'settings'];
 const FLYOUTS = ['#quick', '#calendar', '#ctx-menu', '#launcher', '#startmenu'];
 const fmtTime = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
@@ -108,6 +108,10 @@ const OS = {
   enterDesktop(unlocking) {
     if (/[#&]live=/.test(location.hash)) setTimeout(() => this.launch('live'), 300);
     $('#desktop').classList.remove('hidden');
+    $('#desktop').classList.remove('desktop-enter');
+    void $('#desktop').offsetWidth;
+    $('#desktop').classList.add('desktop-enter');
+    setTimeout(() => $('#desktop').classList.remove('desktop-enter'), 900);
     this.warmProxy();
     Shell.apply();
     if (Shell.current().cli) { if (unlocking && Shell.cliActive()) $('#cli input')?.focus(); else Shell.showCli(); } else this.set({ lastGui: this.cfg.shell || 'hitboy' });
@@ -119,6 +123,8 @@ const OS = {
 
   initDesktop() {
     this.warmProxy();
+    // Suppress the browser's native context menu; OS-owned items render their own menus.
+    document.addEventListener('contextmenu', e => e.preventDefault(), true);
     document.querySelectorAll('.mark-slot').forEach(s => s.appendChild($('#mark-tpl').content.cloneNode(true)));
     $('#l-icon').innerHTML = glyph('search', 16);
     $('#topbar').dataset.ready = 1;
@@ -129,7 +135,7 @@ const OS = {
     $('#startmenu').onclick = e => Shell.startClick(e);
 
     this.renderIcons = () => {
-      const ids = ['browser', 'games', 'vm', 'linux', 'store', 'files', 'terminal', ...Object.keys(ALL_APPS).filter(id => id.startsWith('web:'))];
+      const ids = ['browser', 'games', 'vm', 'run', 'linux', 'store', 'files', 'terminal', ...Object.keys(ALL_APPS).filter(id => id.startsWith('web:'))];
       $('#icons').innerHTML = ids.map(id => `<div class="icon" data-id="${id}">${tile(ALL_APPS[id].icon, 44)}<span>${esc(ALL_APPS[id].name)}</span></div>`).join('');
     };
     this.renderIcons();
@@ -170,12 +176,9 @@ const OS = {
     $('#icons').oncontextmenu = e => {
       e.preventDefault(); this.closeFlyouts();
       const i = e.target.closest('.icon');
-      const items = i ? [['open', 'Open', () => this.launch(i.dataset.id)], ['star', 'Pin to Dock', () => { this.set({ dock: [...new Set([...this.dock(), i.dataset.id])] }); this.renderDock(); Shell.renderTaskbar(); }],
-        '-', ['trash', 'Remove from Desktop', () => this.removeFromDesktop(i.dataset.id)]] : [
-        ['grid', 'Arrange Icons', () => { this.set({ iconPos: {} }); this.renderIcons(); }],
-        ['notepad', 'New Document', () => this.launch('notepad')], ['terminal', 'Open in Terminal', () => this.launch('terminal')], '-',
-        ['grid', 'Show Applications', () => this.openLauncher()], ['taskmgr', 'System Monitor', () => this.launch('taskmgr')], '-',
-        ['paint', 'Change Background…', () => this.launch('settings', 'appearance')], ['settings', 'Settings', () => this.launch('settings')]];
+      if (!i) return;
+      const items = [['open', 'Open', () => this.launch(i.dataset.id)], ['star', 'Pin to Dock', () => { this.set({ dock: [...new Set([...this.dock(), i.dataset.id])] }); this.renderDock(); Shell.renderTaskbar(); }],
+        '-', ['trash', 'Remove from Desktop', () => this.removeFromDesktop(i.dataset.id)]];
       this.menu($('#ctx-menu'), items, e.clientX, e.clientY);
     };
 
@@ -333,7 +336,7 @@ OS.syncApps(); OS.initDesktop();
 FS.ready.then(() => Boot.start());
 // Register and migrate the root service worker. Old UV-era workers can keep controlling a
 // tab after deployment, so identify them by a version handshake instead of trusting the URL.
-const HITBOY_SW_BUILD = 'novaos-v38';
+const HITBOY_SW_BUILD = 'novaos-v41';
 async function hitboyWorkerVersion(worker, timeout = 900) {
   if (!worker) return null;
   return new Promise(resolve => {

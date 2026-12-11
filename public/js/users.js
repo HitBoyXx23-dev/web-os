@@ -59,7 +59,14 @@ const Boot = {
     { label: 'UEFI Firmware Settings', run: () => { OS.afterLogin = () => OS.launch('settings', 'system'); Boot.splash(); } },
   ],
   start() {
-    if (OS.cfg.fastBoot) return this.splash();
+    const users = Users.list();
+    if (users.length) {
+      const last = localStorage.getItem('novaos.lastUser');
+      const preferred = users.find(u => u.user === last) || users[0];
+      $('#grub').classList.add('hidden'); $('#boot').classList.add('hidden');
+      return Greeter.show(preferred.user);
+    }
+    // No local account: always show the boot menu before first-boot setup.
     const g = $('#grub'); g.classList.remove('hidden');
     let sel = 0, left = 5, timer;
     const draw = () => { $('#grub-list').innerHTML = this.ENTRIES.map((e, i) => `<div class="${i === sel ? 'on' : ''}" data-i="${i}">${i === sel ? '*' : '&nbsp;'}${esc(e.label)}</div>`).join(''); };

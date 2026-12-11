@@ -29,6 +29,8 @@ const WEB_CATALOG = [
   ['Idle', "Spend Bill Gates' Money", 'https://neal.fun/spend/'], ['Idle', 'Antimatter Dimensions', 'https://ivark.github.io/AntimatterDimensions/'], ['Idle', 'Kittens Game', 'https://kittensgame.com/web/'],
   ['Action', 'Subway Surfers', 'https://poki.com/en/g/subway-surfers'], ['Action', 'Temple Run 2', 'https://poki.com/en/g/temple-run-2'], ['Action', 'Stickman Hook', 'https://poki.com/en/g/stickman-hook'],
   ['Action', 'Run 3', 'https://www.coolmathgames.com/0-run-3'], ['Action', 'Slope', 'https://www.crazygames.com/game/slope'], ['Action', 'Fireboy and Watergirl', 'https://www.coolmathgames.com/0-fireboy-and-water-girl-in-the-forest-temple'],
+  ['Webports', 'Geometry Dash (WASM, experimental)', 'https://yoylecakefake.github.io/geometrydash/'],
+  ['Webports', 'GTA V (experimental WebAssembly)', 'https://hammadshakeelai.github.io/gta5-web/'],
   ['Action', 'Geometry Dash (Scratch)', 'https://scratch.mit.edu/projects/105500895/'], ['Action', 'Tunnel Rush', 'https://www.crazygames.com/game/tunnel-rush'], ['Action', 'Getaway Shootout', 'https://www.crazygames.com/game/getaway-shootout'],
   ['Action', 'Crossy Road', 'https://poki.com/en/g/crossy-road'], ['Action', 'Bullet Force', 'https://www.crazygames.com/game/bullet-force-multiplayer'], ['Action', 'Happy Wheels', 'https://totaljerkface.com/happy_wheels.tjf'],
   ['Action', 'Bad Time Simulator', 'https://jcw87.github.io/c2-sans-fight/'],
@@ -42,7 +44,7 @@ const WEB_CATALOG = [
   ['Strategy', 'Territory War', 'https://www.crazygames.com/game/territory-war'],
   ['Sandbox', 'Sandboxels', 'https://sandboxels.r74n.com/'], ['Sandbox', 'Powder Game', 'https://dan-ball.jp/en/javagame/dust/'], ['Sandbox', 'Townscaper', 'https://oskarstalberg.com/Townscaper/'],
 ];
-const GAME_CATS = ['Multiplayer', 'Action', 'Racing', 'Sports', 'Puzzle', 'Arcade', 'Idle', 'Strategy', 'Sandbox'];
+const GAME_CATS = ['Multiplayer', 'Webports', 'Action', 'Racing', 'Sports', 'Puzzle', 'Arcade', 'Idle', 'Strategy', 'Sandbox'];
 
 // Extra web games from public/games/manifest-*.json (built with npm run games from curated URL lists only).
 const PAGE = 120;
