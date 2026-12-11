@@ -151,11 +151,17 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
   const runLocal = async (out, render) => {
     if (msgs.at(-2)?.images?.length) throw new Error('This model runs on this device and cannot see pictures. Switch to Claude, or describe the picture for Image or Video.');
     if (!navigator.gpu) throw new Error('This browser has no WebGPU, so models can\'t run on this device. Use Chrome or Edge, or switch to Claude in Model.');
+    let cancelled = false;
+    abort = () => { cancelled = true; engine?.interruptGenerate?.(); };
     const c = cfg(), webllm = await import(WEBLLM);
+    if (cancelled) throw new DOMException('Aborted', 'AbortError');
     if (!engine || engineModel !== c.model) {
-      engine?.unload?.(); engineModel = c.model;
-      engine = await webllm.CreateMLCEngine(c.model, { initProgressCallback: p => { out.content = `_${p.text}_`; render(); } });
+      if (engine) await engine.unload?.();
+      engine = null; engineModel = null;
+      engine = await webllm.CreateMLCEngine(c.model, { initProgressCallback: p => { out.content = \`_\${p.text}_\`; render(); } });
+      engineModel = c.model;
     }
+    if (cancelled) throw new DOMException('Aborted', 'AbortError');
     out.content = '';
     const history = msgs.slice(0, -1).slice(-12).map(m => ({ role: m.role, content: m.content || (m.images?.length ? '(a picture was attached)' : '') }));
     const stream = await engine.chat.completions.create({ messages: [{ role: 'system', content: AI_SYSTEM }, ...history], stream: true, temperature: .7 });
