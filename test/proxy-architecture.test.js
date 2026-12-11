@@ -36,8 +36,8 @@ test('HitBoy keeps its BareMux connection alive', () => {
 });
 
 test('Assistant redesign is loaded with a cache-busted URL and registered as an app', () => {
-  assert.match(index, /js\/ai\.js\?v=assistant-redesign-4/);
-  assert.match(index, /css\/os\.css\?v=assistant-redesign-4/);
+  assert.match(index, /js\/ai\.js\?v=assistant-redesign-5/);
+  assert.match(index, /css\/os\.css\?v=assistant-redesign-5/);
   assert.match(ai, /APPS\.assistant = ALL_APPS\.assistant/);
   assert.match(css, /\.ai-shell/);
   assert.match(os, /const DEFAULT_DOCK = \['assistant'/);
@@ -45,7 +45,7 @@ test('Assistant redesign is loaded with a cache-busted URL and registered as an 
 
 
 test('service worker migration uses a version handshake and waits for control', () => {
-  assert.match(sw, /const BUILD = 'novaos-v40'/);
+  assert.match(sw, /const BUILD = 'novaos-v41'/);
   assert.match(sw, /hitboy:version/);
   assert.match(os, /hitboyWorkerVersion/);
   assert.ok(os.includes('novaos.sw-migration.'));
@@ -56,7 +56,7 @@ test('service worker migration uses a version handshake and waits for control', 
 test('Assistant fills the native window body without nested page scrolling', () => {
   assert.ok(css.includes('.win > .body:has(> .ai-shell) { display: flex; overflow: hidden;'));
   assert.ok(css.includes('.ai-shell { width: 100%; flex: 1 1 auto;'));
-  assert.match(index, /assistant-redesign-4/);
+  assert.match(index, /assistant-redesign-5/);
 });
 
 
