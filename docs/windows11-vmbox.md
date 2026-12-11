@@ -25,3 +25,27 @@ Windows 11 is supported only when a user can create a VM, boot a legitimate inst
 ## Deployment decision
 
 For browser-only hosting, a QEMU-WASM backend is experimental and likely slow. For a usable Windows 11 experience, prefer a remote QEMU/KVM host with hardware virtualization and a browser console such as noVNC or an equivalent WebRTC console. This requires operator-managed compute, storage, networking, authentication, and a valid Windows license.
+
+## Browser-emulator feasibility check (December 2026)
+
+The QEMU-Wasm project can emulate x86-64 guests in a browser, but its published sample is a terminal-oriented Linux demonstration, not a ready-made Windows desktop VM. It requires a separately built Emscripten/QEMU bundle, substantial browser memory, and cross-origin isolation for threaded builds. It does not by itself establish Windows 11 compatibility, UEFI, TPM 2.0, Secure Boot, a graphical display stack, or usable performance.
+
+References:
+- https://github.com/ktock/qemu-wasm
+- https://github.com/ktock/qemu-wasm-sample
+- https://ktock.github.io/qemu-wasm-demo/
+
+Therefore the selected implementation direction remains a separate QEMU/KVM x86-64 backend hosted on a machine with hardware virtualization, exposed through an authenticated browser console. This fits a practical Windows 11 desktop better than claiming the terminal-only QEMU-Wasm sample is a complete Windows VM. The backend must be deployed separately from Vercel serverless functions.
+
+### Current code guard
+
+The custom-image wizard now detects Windows 11 by filename or ISO label and refuses to create a v86 VM for it. This is intentional: a clear incompatibility message is preferable to a VM that silently fails to boot. This guard is not Windows 11 support.
+
+### Remaining implementation gates
+
+- [ ] Provision a dedicated QEMU/KVM host (or provide a user-configurable endpoint).
+- [ ] Add authenticated VM lifecycle APIs and per-user disk isolation.
+- [ ] Add UEFI firmware, virtual TPM 2.0, and Secure Boot configuration.
+- [ ] Add a browser console with keyboard, pointer, resize, and clipboard support.
+- [ ] Add persistent disk creation, install media selection, and cold-boot tests.
+- [ ] Validate Windows 11 installation and activation with a user-provided licensed ISO.
