@@ -168,6 +168,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     const client = new Anthropic({ apiKey: c.key, dangerouslyAllowBrowser: true });
     // Server-side fallback: if Claude Opus 5.5 declines, the API retries on a fallback model in the same call.
     const messages = historyForClaude().slice(-30);
+    while (messages.length && messages[0].role !== 'user') messages.shift();
     if (!messages.length || messages[0].role !== 'user') throw new Error('Start a new chat message before using Claude.');
     const stream = client.beta.messages.stream({
       model: 'claude-opus-5-5', max_tokens: 16000, system: AI_SYSTEM,
