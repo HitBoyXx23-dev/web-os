@@ -65,7 +65,7 @@ test('service worker uses a direct BareMux port bridge instead of all-clients di
   assert.ok(sw.includes('new BareMux.BareClient(port)'));
   assert.ok(sw.includes('Promise.any(requests.map'));
   assert.equal(sw.includes('new BareMux.BareClient()'), false);
-  assert.ok(browser.includes("new SharedWorker(BASE + 'baremux/worker.js')"));
+  assert.ok(browser.includes("new SharedWorker(BASE + 'baremux/worker.js', 'bare-mux-worker')"));
   assert.ok(browser.includes('reply.postMessage({ port: bridge.port }, [bridge.port])'));
 });
 
@@ -145,10 +145,10 @@ test('proxied pages suppress native right-click menus inside browser iframes', (
   assert.match(sw, /addEventListener\("contextmenu",function\(e\)\{e\.preventDefault\(\);\},true\)/);
 });
 
-test('BareMux bridge joins the same default-named SharedWorker as the configured connection', () => {
-  assert.ok(browser.includes("new SharedWorker(BASE + 'baremux/worker.js')"));
-  assert.equal(browser.includes("new SharedWorker(BASE + 'baremux/worker.js', 'bare-mux-worker')"), false);
-  assert.match(browser, /Do not close reply here: the transferred MessagePort delivery is asynchronous/);
+test('BareMux bridge joins the exact SharedWorker instance used by BareMux v2', () => {
+  assert.ok(browser.includes("new SharedWorker(BASE + 'baremux/worker.js', 'bare-mux-worker')"));
+  assert.match(browser, /Keep the reply channel open until the transferred port is delivered/);
+  assert.match(browser, /BareMux v2 uses the fixed "bare-mux-worker" name internally/);
 });
 
 test('browser iframe installs a parent-side right-click guard after load', () => {

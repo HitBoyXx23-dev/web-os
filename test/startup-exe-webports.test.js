@@ -54,3 +54,8 @@ test('Run app distinguishes DOS MZ, Windows PE32, and unsupported 64-bit executa
   assert.match(runners, /format === 'dos' \? \['dos'\] : format === 'win32' \? \['win98'\]/);
   assert.match(runners, /built-in v86 emulator is a 32-bit x86 PC/);
 });
+
+test('Vercel build regenerates the curated games and app catalogs from source lists', async () => {
+  const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.equal(config.buildCommand, 'npm run games && npm run apps');
+});

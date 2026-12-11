@@ -59,5 +59,6 @@
       ]
     }
   ],
-  "fluid": true
+  "fluid": true,
+  "buildCommand": "npm run games && npm run apps"
 }
