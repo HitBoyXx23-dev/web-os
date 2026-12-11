@@ -170,20 +170,27 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
   };
   const runClaude = async (out, render) => {
     const c = cfg(); if (!c.key) throw new Error('Add your Anthropic API key in Model first.');
+    let cancelled = false, stream = null;
+    abort = () => { cancelled = true; stream?.abort(); };
     const { default: Anthropic } = await import(ANTHROPIC_SDK);
+    if (cancelled) throw new DOMException('Aborted', 'AbortError');
     const client = new Anthropic({ apiKey: c.key, dangerouslyAllowBrowser: true });
     // Server-side fallback: if Claude Opus 5.5 declines, the API retries on a fallback model in the same call.
     const messages = historyForClaude().slice(-30);
     while (messages.length && messages[0].role !== 'user') messages.shift();
     if (!messages.length || messages[0].role !== 'user') throw new Error('Start a new chat message before using Claude.');
-    const stream = client.beta.messages.stream({
+    stream = client.beta.messages.stream({
       model: 'claude-opus-5-5', max_tokens: 16000, system: AI_SYSTEM,
       output_config: { effort: 'medium' }, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
       messages,
     });
-    abort = () => stream.abort();
+    if (cancelled) { stream.abort(); throw new DOMException('Aborted', 'AbortError'); }
     out.content = '';
-    for await (const ev of stream) if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') { out.content += ev.delta.text; render(); }
+    for await (const ev of stream) {
+      if (cancelled) break;
+      if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') { out.content += ev.delta.text; render(); }
+    }
+    if (cancelled) throw new DOMException('Aborted', 'AbortError');
     const final = await stream.finalMessage();
     if (final.stop_reason === 'refusal') out.content += (out.content ? '\n\n' : '') + "_Claude declined to answer this one._";
   };
