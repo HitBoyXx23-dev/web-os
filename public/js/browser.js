@@ -561,6 +561,9 @@ function BrowserApp(body, win, opts = {}) {
     }, 22000);
     f.onload = () => {
       clearTimeout(failTimer);
+      // The proxy rewrites remote pages onto this origin, so install the guard from
+      // the parent even when the remote site's CSP blocks inline injected scripts.
+      try { f.contentDocument?.addEventListener('contextmenu', e => e.preventDefault(), true); } catch (e) {}
       if (t.restoreScroll) {
         const [sx, sy] = t.restoreScroll;
         t.restoreScroll = null;

@@ -150,3 +150,7 @@ test('BareMux bridge joins the same default-named SharedWorker as the configured
   assert.equal(browser.includes("new SharedWorker(BASE + 'baremux/worker.js', 'bare-mux-worker')"), false);
   assert.match(browser, /Do not close reply here: the transferred MessagePort delivery is asynchronous/);
 });
+
+test('browser iframe installs a parent-side right-click guard after load', () => {
+  assert.match(browser, /f\.contentDocument\?\.addEventListener\('contextmenu', e => e\.preventDefault\(\), true\)/);
+});
