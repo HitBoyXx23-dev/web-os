@@ -186,7 +186,7 @@ APPS.vm = ALL_APPS.vm = { name: 'VMBox', icon: realIcon('virtualbox'), cat: 'Sys
   const draw = () => {
     const vms = VMBox.list(), vm = VMBox.get(sel) || vms[0]; sel = vm?.id || null;
     const t = vm && tpl(vm.template), running = vm && VMBox.running.has(vm.id), hasState = vm && FS.exists(statePath(vm));
-    const stateOf = v => VMBox.running.has(v.id) ? '<span class="vm-run">Running</span>' : FS.exists(statePath(v)) ? 'Saved' : 'Powered Off';
+    const stateOf = v => VMBox.running.has(v.id) ? '<span class="vm-run">Running</span>' : tpl(v.template).remote ? 'Remote VM' : FS.exists(statePath(v)) ? 'Saved' : 'Powered Off';
     const sec = (title, rows) => `<div class="vm-sec"><h4>${title}</h4>${rows.map(([k, v]) => `<div><span>${k}:</span><b>${v}</b></div>`).join('')}</div>`;
     const storage = !t ? '' : vm.template === 'custom' ? `${{ cdrom: 'Optical drive', hda: 'Hard disk', fda: 'Floppy' }[vm.source.type]}: ${esc(vm.source.kind === 'file' ? vm.source.path : vm.source.url)}`
       : t.remote ? 'Remote persistent virtual disk (QEMU/KVM host)' : t.external ? 'Container image (x86-64)' : (() => { const d = t.disk(); return d.hda ? `Hard disk: ${fmtMB(d.hda.size)}` : d.cdrom ? `Optical drive: ${fmtMB(d.cdrom.size)}` : d.fda ? 'Floppy disk' : d.filesystem ? 'Shared filesystem (9p)' : 'Kernel image'; })();
@@ -194,7 +194,7 @@ APPS.vm = ALL_APPS.vm = { name: 'VMBox', icon: realIcon('virtualbox'), cat: 'Sys
         <button class="ghost small" data-a="new">${glyph('plus', 14)}New</button>
         <button class="ghost small" data-a="settings" ${vm ? '' : 'disabled'}>${glyph('settings', 14)}Settings</button>
         <button class="ghost small" data-a="discard" ${hasState && !running ? '' : 'disabled'}>Discard</button>
-        <button class="primary small" data-a="start" ${vm ? '' : 'disabled'}>${glyph('forward', 14)}${running ? 'Show' : 'Start'}</button></div>
+        <button class="primary small" data-a="start" ${vm ? '' : 'disabled'}>${glyph('forward', 14)}${running ? 'Show' : t.remote ? 'Connect' : 'Start'}</button></div>
       <ul class="vm-list">${vms.map(v => `<li class="${v.id === sel ? 'on' : ''}" data-id="${v.id}">${tile(vmIconOf(tpl(v.template)), 36)}<div><b>${esc(v.name)}</b><small>${stateOf(v)}</small></div></li>`).join('') ||
         '<li class="empty-li">No machines yet.<br>Click <b>New</b> to create one.</li>'}</ul></aside>
       <section>${vm ? `<div class="vm-head">${tile(vmIconOf(t), 56)}<div><h3>${esc(vm.name)}</h3><p class="muted">${esc(t.name)}${t.desc ? ' · ' + esc(t.desc) : ''}</p></div></div>

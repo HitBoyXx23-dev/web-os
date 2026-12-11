@@ -49,3 +49,26 @@ The custom-image wizard now detects Windows 11 by filename or ISO label and refu
 - [ ] Add a browser console with keyboard, pointer, resize, and clipboard support.
 - [ ] Add persistent disk creation, install media selection, and cold-boot tests.
 - [ ] Validate Windows 11 installation and activation with a user-provided licensed ISO.
+
+
+## Remote QEMU/KVM deployment now available
+
+The repository now contains `infra/windows11/` with a Dockur Windows Compose
+deployment, a host preflight script, and setup instructions. VMBox has a
+**Windows 11 (Remote QEMU/KVM)** entry. It asks for a secured endpoint and opens
+the remote browser console. The recommended setup binds the console to
+localhost and uses an SSH tunnel; public HTTP endpoints are rejected by the
+launcher.
+
+This is a usable connection path once the host is deployed, but it is not yet
+a fully embedded or lifecycle-managed VMBox backend. VMBox currently cannot
+start, stop, pause, inspect, or report status for the remote VM. The remote
+container owns the persistent disk and Windows installation.
+
+Updated gates:
+- [x] Provide a reproducible remote QEMU/KVM host deployment.
+- [x] Add a VMBox machine entry that connects to a configured remote console.
+- [x] Keep the console private by default and document SSH tunneling.
+- [ ] Deploy on a real KVM-capable host and verify Windows 11 installation.
+- [ ] Embed the console and add authenticated remote lifecycle/status APIs.
+- [ ] Validate cold boot, disk persistence, keyboard/mouse, networking, and licensed activation.

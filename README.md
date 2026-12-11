@@ -22,6 +22,18 @@ A real Windows 11 VMBox backend needs a separate x86-64 system-emulation path, p
 
 The custom-image wizard now explicitly explains why a detected Windows 11 x64 ISO cannot boot in v86. Do not label Windows 11 as supported until a real installer has booted, completed setup, restarted from its virtual disk, and passed input, display, storage, and network checks.
 
+### Run Windows 11 through VMBox
+
+VMBox now includes a **Windows 11 (Remote QEMU/KVM)** machine entry. It connects
+to a separately deployed Windows host instead of trying to boot Windows 11 in
+the 32-bit v86 emulator. See
+[`infra/windows11/README.md`](infra/windows11/README.md) for the Docker Compose
+deployment, KVM host checks, persistent storage, and private SSH-tunnel setup.
+Create the remote VM entry in VMBox and use **Connect**; enter the HTTPS host URL
+or `http://localhost:8006` when using the documented SSH tunnel. The remote
+console currently opens in a separate browser tab; VMBox does not yet manage
+the remote machine's lifecycle or embed its console.
+
 ## What's inside
 - **Setup** — the first boot runs a setup wizard: choose your desktop, theme, account and options (proxy, boot menu, desktop icons, tab disguise). Run it again from **Settings → System** or with `setup` in the terminal.
 - **Desktop styles** — pick one in setup or in **Settings → Desktop**: HitBoy (the original desktop), Windows 11, Windows 10, macOS, Ubuntu, GNOME, KDE Plasma, or **Command line**. The command line is text only: it boots with text messages to a `login:` prompt, and no windows, pop-ups or desktop appear (`startx` starts a desktop, `lock`, `logout`, `reboot` and `poweroff` work as on Linux). **Hybrid** mixes the parts freely (top bar, taskbar or dock, launcher, window buttons), with 12 themes (Arch, Ubuntu Yaru, Catppuccin, Nord, Dracula, Gruvbox, Hyprland/Wayland-style glass…), corner radius and transparency. The terminal has `desktops`, `startx` and `theme`.
