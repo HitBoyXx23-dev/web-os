@@ -17,6 +17,7 @@ const WebProxy = {
       try {
         const h = new URL(url).hostname.replace(/^www\./, '').replace(/^m\./, '');
         if (/(^|\.)youtube\.com$/.test(h) || h === 'youtu.be' || h === 'music.youtube.com') return 'scramjet';
+        if (/(^|\.)pornhub\.com$/.test(h)) return 'scramjet';
         if (/retrora\.(lol|org)$/.test(h)) return 'scramjet';
         if (h.endsWith('quenq.com') || /^(vel\.gg|nfscrb\.xyz|nfsu2\.xyz|outbreakweb\.com|eaglercraft\.com)$/.test(h)) return 'scramjet';
         if (/\.(github\.io|pages\.dev)$/.test(h)) return 'scramjet';
@@ -357,41 +358,84 @@ function BrowserApp(body, win, opts = {}) {
     t.direct = false; t.url = url; t.title = 'YouTube'; t.frame = null; t.engine = null;
     if (t === cur) { u.value = url; renderTabs(); renderBookmarks(); renderPx(); }
     loading(true);
-    t.el.innerHTML = `<div class="ytplay"><div class="ytstage"><video controls playsinline muted></video><div class="ytwait">Loading the video…</div></div>
-      <div class="ytmeta"><b class="yttitle">YouTube</b><span class="ytauthor muted small"></span>${because ? `<span class="muted small ytwhy">${esc(because)}</span>` : ''}<button type="button" class="ghost small" data-yt="sound">Sound</button><button type="button" class="ghost small" data-yt="page">Open the YouTube page</button></div></div>`;
+    t.el.innerHTML = `<div class="ytplay"><div class="ytstage"><video controls playsinline preload="metadata" muted></video><div class="ytwait">Finding a playable video…</div></div>
+      <div class="ytmeta"><b class="yttitle">YouTube</b><span class="ytauthor muted small"></span>${because ? `<span class="muted small ytwhy">${esc(because)}</span>` : ''}<button type="button" class="ghost small" data-yt="sound">Sound on</button><button type="button" class="ghost small" data-yt="page">Open YouTube page</button></div></div>`;
     const video = t.el.querySelector('video'), wait = t.el.querySelector('.ytwait'), audio = document.createElement('audio');
-    audio.hidden = true; audio.muted = true; t.el.querySelector('.ytplay').appendChild(audio);
-    t.el.querySelector('[data-yt=page]').onclick = () => navigate(t, url, false, proxyOn() ? 'page' : 'direct');
-    t.el.querySelector('[data-yt=sound]').onclick = () => { video.muted = false; audio.muted = false; video.play().catch(() => {}); };
-    const fail = msg => { if (ctl.signal.aborted) return; loading(false); wait.hidden = false; wait.textContent = msg; };
+    video.preload = 'metadata';
+    audio.hidden = true; audio.preload = 'none'; audio.muted = true;
+    t.el.querySelector('.ytplay').appendChild(audio);
+    t.el.querySelector('[data-yt=page]').onclick = () => navigate(t, url, false, 'page');
+    const soundButton = t.el.querySelector('[data-yt=sound]');
+    soundButton.onclick = () => {
+      if (audio.src) {
+        audio.muted = !audio.muted;
+        soundButton.textContent = audio.muted ? 'Sound on' : 'Mute';
+        if (!audio.muted && !video.paused) audio.play().catch(() => {});
+      } else {
+        video.muted = !video.muted;
+        soundButton.textContent = video.muted ? 'Sound on' : 'Mute';
+      }
+    };
+    const fail = msg => {
+      if (ctl.signal.aborted || !tabs.includes(t)) return;
+      loading(false); wait.hidden = false; wait.textContent = msg;
+      let actions = t.el.querySelector('.yt-recovery');
+      if (!actions) {
+        actions = document.createElement('div'); actions.className = 'yt-recovery';
+        actions.innerHTML = '<button type="button" data-retry>Retry video</button><button type="button" data-page>Open YouTube page</button><button type="button" data-external>Open YouTube externally</button>';
+        t.el.querySelector('.ytmeta')?.appendChild(actions);
+        actions.querySelector('[data-retry]').onclick = () => playYouTube(t, url, id, '');
+        actions.querySelector('[data-page]').onclick = () => navigate(t, url, false, 'page');
+        actions.querySelector('[data-external]').onclick = () => window.open(url, '_blank', 'noopener,noreferrer');
+      }
+    };
+    const request = new AbortController();
+    const abortRequest = () => request.abort();
+    ctl.signal.addEventListener('abort', abortRequest, { once: true });
+    const timeout = setTimeout(() => request.abort(), 18000);
     try {
-      const r = await fetch(BASE + 'api/youtube?v=' + encodeURIComponent(id), { signal: ctl.signal });
+      const r = await fetch(BASE + 'api/youtube?v=' + encodeURIComponent(id), { signal: request.signal, headers: { accept: 'application/json' } });
       const data = await r.json().catch(() => ({}));
       if (ctl.signal.aborted) return;
       if (!r.ok || !data.video) throw new Error(data.error || 'This video has no playable file.');
       t.title = data.title || 'YouTube';
       t.el.querySelector('.yttitle').textContent = t.title;
       t.el.querySelector('.ytauthor').textContent = [data.author, data.quality].filter(Boolean).join(' · ');
-      if (t === cur) { renderTabs(); renderBookmarks(); }
-      video.src = data.video;
+      if (t === cur) renderTabs();
+      video.muted = !!data.audio;
+      soundButton.hidden = !data.audio;
       if (data.audio) {
         audio.src = data.audio;
-        const sync = () => { if (Math.abs((audio.currentTime || 0) - (video.currentTime || 0)) > 0.35) audio.currentTime = video.currentTime; };
-        video.addEventListener('play', () => { sync(); audio.play().catch(() => {}); });
+        const sync = () => {
+          if (audio.readyState < 1) return;
+          try { if (Math.abs((audio.currentTime || 0) - (video.currentTime || 0)) > 0.5) audio.currentTime = video.currentTime; } catch (e) {}
+        };
+        video.addEventListener('play', () => {
+          sync();
+          if (!audio.muted) audio.play().catch(() => {});
+        });
         video.addEventListener('pause', () => audio.pause());
         video.addEventListener('ended', () => audio.pause());
         video.addEventListener('seeking', sync);
         video.addEventListener('timeupdate', sync);
         video.addEventListener('ratechange', () => { audio.playbackRate = video.playbackRate || 1; });
-        video.addEventListener('volumechange', () => { audio.muted = video.muted; audio.volume = video.volume; });
+        audio.addEventListener('loadedmetadata', sync, { once: true });
+        video.addEventListener('volumechange', () => { audio.volume = video.volume; });
       }
-      video.onloadeddata = () => { if (!ctl.signal.aborted) { wait.hidden = true; loading(false); } };
-      video.onerror = () => fail('The video file did not play. Open the YouTube page instead.');
-      video.play().catch(() => { if (!ctl.signal.aborted && !video.error) { wait.hidden = true; loading(false); } });
+      video.onloadedmetadata = () => { if (!ctl.signal.aborted) { wait.hidden = true; loading(false); } };
+      video.onerror = () => fail('The video stream could not be decoded. Try the YouTube page or open it externally.');
+      video.src = data.video;
+      video.load();
       if (!t.private) addHistory(t.url, t.title);
+      setTimeout(() => {
+        if (!ctl.signal.aborted && video.readyState === 0 && !video.error) fail('The video is taking too long to load. Try again or open the YouTube page.');
+      }, 12000);
     } catch (e) {
-      if (e.name === 'AbortError') return;
-      fail(e.message || 'The video did not load.');
+      if (ctl.signal.aborted) return;
+      fail(request.signal.aborted ? 'The video lookup timed out. Try again or open the YouTube page.' : (e.message || 'The video did not load.'));
+    } finally {
+      clearTimeout(timeout);
+      ctl.signal.removeEventListener('abort', abortRequest);
     }
   };
   const openYouTube = async (t, url, id) => {
@@ -546,8 +590,13 @@ function BrowserApp(body, win, opts = {}) {
   $b('.hist').onclick = e => {
     const r = e.currentTarget.getBoundingClientRect();
     const items = (OS.cfg.history || []).slice(0, 14);
-    if (!items.length) return OS.toast('No history yet.');
-    OS.menu($('#ctx-menu'), items.map(h => ['web', (h.title || hostOf(h.url)).slice(0, 36), () => navigate(cur, h.url)]), r.left - 40, r.bottom + 4);
+    OS.menu($('#ctx-menu'), [
+      ['trash', 'Clear browsing history', () => {
+        OS.set({ history: [] });
+        OS.toast('Browsing history cleared.');
+      }],
+      ...(items.length ? ['-', ...items.map(h => ['web', (h.title || hostOf(h.url)).slice(0, 36), () => navigate(cur, h.url)])] : ['-', ['web', 'No recent pages', () => {}]]),
+    ], r.left - 40, r.bottom + 4);
   };
   body.tabIndex = -1;
   body.addEventListener('keydown', e => {

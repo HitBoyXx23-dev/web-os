@@ -22,6 +22,10 @@ A real Windows 11 VMBox backend needs a separate x86-64 system-emulation path, p
 
 The custom-image wizard now explicitly explains why a detected Windows 11 x64 ISO cannot boot in v86. Do not label Windows 11 as supported until a real installer has booted, completed setup, restarted from its virtual disk, and passed input, display, storage, and network checks.
 
+### Browser Fixes & Page Optimization
+
+See [`docs/browser-fixes-and-page-optimization.md`](docs/browser-fixes-and-page-optimization.md) for YouTube playback stability, lower-decode-cost video selection, Pornhub proxy routing, and the Clear Browsing History control.
+
 ### Run Windows 11 through VMBox
 
 VMBox now includes a **Windows 11 (Remote QEMU/KVM)** machine entry. It connects
