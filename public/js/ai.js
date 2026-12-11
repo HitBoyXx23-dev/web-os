@@ -205,6 +205,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     return [...images, { type: 'text', text: m.content || 'What is in this picture?' }];
   };
   const runSite = async (out, render) => {
+    if (msgs.at(-2)?.images?.length) throw new Error('The on-site text models cannot view pictures. Switch to Claude or describe the picture in your message.');
     const ctl = new AbortController(); abort = () => ctl.abort();
     out.content = 'Writing…'; render();
     const style = SITE_MODELS.some(m => m[0] === cfg().model) ? cfg().model : SITE_MODELS[0][0];
