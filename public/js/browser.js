@@ -228,26 +228,87 @@ function BrowserApp(body, win, opts = {}) {
     <div class="status-line"><span class="dot"></span><span class="nt-status">${proxyOn() ? 'Connecting to proxy…' : 'Proxy is off. Sites load directly.'}</span></div></div>`;
   };
 
+  // Background pages are allowed a short grace period, then their iframe is
+  // destroyed to release WebGL/canvas/GPU resources. The URL is kept and the
+  // page is reloaded when selected again. Media and Web Animations pause at once.
+  const suspendTab = t => {
+    if (!t || t === cur) return;
+    clearTimeout(t.suspendTimer);
+    t.suspendTimer = setTimeout(() => {
+      if (t === cur || !tabs.includes(t)) return;
+      t.ytCtl?.abort(); t.ytCtl = null;
+      try {
+        const frame = t.frame;
+        const doc = frame?.contentDocument;
+        if (doc) {
+          t.restoreScroll = [frame.contentWindow.scrollX || 0, frame.contentWindow.scrollY || 0];
+          doc.querySelectorAll('video,audio').forEach(media => { try { media.pause(); } catch (e) {} });
+        }
+      } catch (e) {}
+      t.el.querySelectorAll('video,audio').forEach(media => { try { media.pause(); } catch (e) {} });
+      if (t.frame) {
+        t.frame.onload = null;
+        t.frame.remove();
+        t.frame = null;
+        t.suspended = true;
+      } else if (t.url && t.el.querySelector('.ytplay')) {
+        t.el.innerHTML = '<div class="notice"><p class="muted">Tab paused to save system resources. Select this tab to resume.</p></div>';
+        t.suspended = true;
+      }
+    }, 8000);
+  };
+  const pauseTabWork = t => {
+    if (!t || t === cur) return;
+    try {
+      const doc = t.frame?.contentDocument;
+      if (doc) {
+        doc.querySelectorAll('video,audio').forEach(media => { try { media.pause(); } catch (e) {} });
+        t.pausedAnimations = doc.getAnimations({ subtree: true }).filter(a => a.playState === 'running');
+        t.pausedAnimations.forEach(a => { try { a.pause(); } catch (e) {} });
+      }
+    } catch (e) {}
+    t.el.querySelectorAll('video,audio').forEach(media => { try { media.pause(); } catch (e) {} });
+  };
   const select = t => {
-    cur = t; tabs.forEach(x => x.el.style.display = x === t ? '' : 'none');
+    const previous = cur;
+    if (previous && previous !== t) {
+      pauseTabWork(previous);
+      suspendTab(previous);
+    }
+    clearTimeout(t.suspendTimer);
+    cur = t;
+    tabs.forEach(x => x.el.style.display = x === t ? '' : 'none');
     u.value = t.url || '';
     renderTabs(); renderBookmarks(); renderPx(); renderOmniSite(); applyZoom(t);
+    if (t.suspended && t.url) {
+      const url = t.url;
+      const force = t.pageWanted ? 'page' : t.direct ? 'direct' : t.engine;
+      t.suspended = false;
+      navigate(t, url, true, force);
+    } else if (t.pausedAnimations?.length) {
+      t.pausedAnimations.forEach(a => { try { a.play(); } catch (e) {} });
+      t.pausedAnimations = [];
+    }
   };
   // priv: a private tab — nothing it visits is saved to history.
   const newTab = (url, priv) => {
     const el = document.createElement('div'); el.className = 'page'; pages.appendChild(el);
-    const t = { el, url: '', title: priv ? 'Private Tab' : 'New Tab', frame: null, private: !!priv, zoom: 100, loading: false }; tabs.push(t); select(t);
+    const t = { el, url: '', title: priv ? 'Private Tab' : 'New Tab', frame: null, private: !!priv, zoom: 100, loading: false, suspended: false, suspendTimer: null }; tabs.push(t); select(t);
     url ? navigate(t, url) : home(t);
     return t;
   };
   const closeTab = t => {
+    clearTimeout(t.suspendTimer);
     t.ytCtl?.abort();
+    t.frame?.remove();
     const i = tabs.indexOf(t); t.el.remove(); tabs.splice(i, 1);
     if (!tabs.length) return opts.single ? WM.close(win.id) : newTab();
     if (cur === t) select(tabs[Math.max(0, i - 1)]); else renderTabs();
   };
   const home = t => {
+    clearTimeout(t.suspendTimer);
     t.ytCtl?.abort(); t.ytCtl = null;
+    t.suspended = false;
     t.url = ''; t.title = 'New Tab'; t.frame = null; t.el.innerHTML = homeHtml();
     const q = t.el.querySelector('.nt-q input');
     q.onkeydown = e => e.key === 'Enter' && q.value.trim() && navigate(t, toUrl(q.value));
@@ -347,6 +408,8 @@ function BrowserApp(body, win, opts = {}) {
   // force: 'hitboy' or 'scramjet' picks the page engine, 'direct' skips the proxy,
   // 'page' opens a YouTube watch page and leaves it there, 'ytpage' is the same load used before the file fallback.
   const navigate = async (t, url, retry, force) => {
+    clearTimeout(t.suspendTimer);
+    t.suspended = false;
     if (!retry) t.retried = false;
     if (force !== 'ytpage') { t.ytCtl?.abort(); t.ytCtl = null; }
     if (force === 'page' || force === 'ytpage') t.pageWanted = true; else t.pageWanted = false;
@@ -393,6 +456,11 @@ function BrowserApp(body, win, opts = {}) {
     }, 22000);
     f.onload = () => {
       clearTimeout(failTimer);
+      if (t.restoreScroll) {
+        const [sx, sy] = t.restoreScroll;
+        t.restoreScroll = null;
+        try { f.contentWindow.scrollTo(sx, sy); } catch (e) {}
+      }
       t.loading = false;
       loading(false);
       try { // same-origin when proxied: read the real URL and title
@@ -483,6 +551,13 @@ function BrowserApp(body, win, opts = {}) {
     else if (e.ctrlKey && e.key === '-') { e.preventDefault(); bumpZoom(-1); }
   });
   win.el.addEventListener('mousedown', () => body.focus({ preventScroll: true }));
+  win.cleanup.push(() => {
+    for (const t of tabs) {
+      clearTimeout(t.suspendTimer);
+      t.ytCtl?.abort();
+      t.frame?.remove();
+    }
+  });
   renderPx(); newTab(opts.url);
 }
 
