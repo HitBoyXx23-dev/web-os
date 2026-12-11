@@ -345,7 +345,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
       await (provider === 'claude' ? runClaude : provider === 'site' ? runSite : provider === 'image' || provider === 'video' ? runMedia : runLocal)(out, render);
     } catch (e) {
       const m = e?.status === 401 ? 'That API key was rejected. Check it in Model.' : e?.status === 429 ? 'Rate limited — wait a moment and try again.' : e?.name === 'AbortError' || /abort/i.test(e?.message) ? '' : (e?.message || String(e));
-      const statusLine = /^(Making the picture…|Making the clip…|Recording the clip…|Drawing\. This can take a few minutes\.|Writing…|…)$/;
+      const statusLine = /^(Making the picture…|Making the clip…|Recording the clip…|Creating a motion clip from a generated still…|Rendering the motion clip…|Drawing\\. This can take a few minutes\\.|Writing…|…)$/;
       if (!m && statusLine.test(out.content)) out.content = '';
       if (m) out.content = (out.content && !statusLine.test(out.content) && !out.content.startsWith('Making ') ? out.content + '\n\n' : '') + '⚠️ ' + m;
     }
@@ -418,6 +418,6 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
   ta.onpaste = e => { const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/')); if (files.length) { e.preventDefault(); addFiles(files); } };
   ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $a('.ai-send').requestSubmit(); } };
   ta.oninput = () => { ta.style.height = ''; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; };
-  win.cleanup.push(() => { body.removeEventListener('keydown', onAssistantKey); abort?.(); engine?.unload?.(); mediaUrls.splice(0).forEach(u => URL.revokeObjectURL(u)); });
+  win.cleanup.push(() => { save(); body.removeEventListener('keydown', onAssistantKey); abort?.(); engine?.unload?.(); mediaUrls.splice(0).forEach(u => URL.revokeObjectURL(u)); });
   who(); draw(); setTimeout(() => ta.focus());
 } };
