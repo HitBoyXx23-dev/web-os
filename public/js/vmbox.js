@@ -10,6 +10,7 @@ const VM_TEMPLATES = [
     memory: 256, fixedMemory: true, net: 'virtio', after: 'sudo dhclient -nw enp0s10 >/dev/null 2>&1; clear\n',
     disk: () => ({ initial_state: { url: BASE + 'vm/ubuntu18/state.bin.zst' }, hda: parts(BASE + 'vm/ubuntu18/disk.img.zst', 1024 * MB, MB) }) },
   { id: 'ubuntu24', name: 'Ubuntu 24.04 LTS', group: 'Linux', icon: 'distributor-logo-ubuntu', desc: 'Real x86-64 Ubuntu (slower) · opens in its own tab', external: 'vm/ubuntu24/' },
+  { id: 'windows11-remote', name: 'Windows 11 (Remote QEMU/KVM)', group: 'Windows', icon: 'distributor-logo-windows', desc: 'Full x86-64 Windows 11 on a separate QEMU/KVM host · persistent disk · browser console', remote: true, memory: 6144 },
   { id: 'arch', name: 'Arch Linux', group: 'Linux', icon: 'distributor-logo-archlinux', desc: 'Arch Linux 32 · pacman · boots in seconds · run ./networking.sh for internet',
     memory: 512, fixedMemory: true, vram: 8, net: 'virtio',
     disk: () => ({ initial_state: { url: COPYSH + 'arch_state-v3.bin.zst' }, filesystem: { baseurl: COPYSH + 'arch/' } }) },
@@ -100,6 +101,19 @@ const VMBox = {
   start(id) {
     const vm = this.get(id), t = tpl(vm.template);
     if (t.external) { open(BASE + t.external, '_blank'); return; }
+    if (t.remote) {
+      let endpoint = OS.cfg.vmboxWindows11Url || '';
+      if (!endpoint) endpoint = prompt('Enter your secured Windows 11 host URL (for example, https://windows.example.com or http://localhost:8006):', '');
+      if (!endpoint) return;
+      let target;
+      try { target = new URL(endpoint.trim()); } catch { return OS.toast('Enter a valid Windows 11 host URL.'); }
+      const local = ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname);
+      if (!['https:', 'http:'].includes(target.protocol) || (target.protocol !== 'https:' && !local) || target.username || target.password) return OS.toast('Use HTTPS for remote hosts. Plain HTTP is allowed only for localhost.');
+      target.hash = '';
+      OS.set({ vmboxWindows11Url: target.href });
+      open(target.href, '_blank', 'noopener,noreferrer');
+      return;
+    }
     if (this.running.has(id)) return WM.focus(this.running.get(id).id);
     if (vm.template === 'custom' && vm.source.kind === 'file' && !FS.exists(vm.source.path)) return OS.toast(`The image ${vm.source.path} is missing.`);
     const win = WM.open({ title: `${vm.name} [Running] — VMBox`, icon: vmIconOf(t), w: 900, h: 640, appId: 'vm:' + id, content: (body, w) => VMWindow(body, w, vm) });
@@ -175,7 +189,7 @@ APPS.vm = ALL_APPS.vm = { name: 'VMBox', icon: realIcon('virtualbox'), cat: 'Sys
     const stateOf = v => VMBox.running.has(v.id) ? '<span class="vm-run">Running</span>' : FS.exists(statePath(v)) ? 'Saved' : 'Powered Off';
     const sec = (title, rows) => `<div class="vm-sec"><h4>${title}</h4>${rows.map(([k, v]) => `<div><span>${k}:</span><b>${v}</b></div>`).join('')}</div>`;
     const storage = !t ? '' : vm.template === 'custom' ? `${{ cdrom: 'Optical drive', hda: 'Hard disk', fda: 'Floppy' }[vm.source.type]}: ${esc(vm.source.kind === 'file' ? vm.source.path : vm.source.url)}`
-      : t.external ? 'Container image (x86-64)' : (() => { const d = t.disk(); return d.hda ? `Hard disk: ${fmtMB(d.hda.size)}` : d.cdrom ? `Optical drive: ${fmtMB(d.cdrom.size)}` : d.fda ? 'Floppy disk' : d.filesystem ? 'Shared filesystem (9p)' : 'Kernel image'; })();
+      : t.remote ? 'Remote persistent virtual disk (QEMU/KVM host)' : t.external ? 'Container image (x86-64)' : (() => { const d = t.disk(); return d.hda ? `Hard disk: ${fmtMB(d.hda.size)}` : d.cdrom ? `Optical drive: ${fmtMB(d.cdrom.size)}` : d.fda ? 'Floppy disk' : d.filesystem ? 'Shared filesystem (9p)' : 'Kernel image'; })();
     body.innerHTML = `<div class="vmbox"><aside><div class="toolbar">
         <button class="ghost small" data-a="new">${glyph('plus', 14)}New</button>
         <button class="ghost small" data-a="settings" ${vm ? '' : 'disabled'}>${glyph('settings', 14)}Settings</button>
@@ -186,10 +200,10 @@ APPS.vm = ALL_APPS.vm = { name: 'VMBox', icon: realIcon('virtualbox'), cat: 'Sys
       <section>${vm ? `<div class="vm-head">${tile(vmIconOf(t), 56)}<div><h3>${esc(vm.name)}</h3><p class="muted">${esc(t.name)}${t.desc ? ' · ' + esc(t.desc) : ''}</p></div></div>
         <div class="vm-grid">
           ${sec('General', [['Name', esc(vm.name)], ['Operating System', esc(t.name)]])}
-          ${sec('System', [['Base Memory', t.external ? 'Managed by the emulator' : `${t.fixedMemory ? t.memory : vm.memory} MB`], ['Processor', t.external ? 'x86-64 (Bochs)' : 'x86 (v86)']])}
-          ${sec('Display', [['Video Memory', t.external ? 'Terminal' : `${vm.vram || t.vram || 8} MB`]])}
+          ${sec('System', [['Base Memory', t.remote ? '6 GB (remote host)' : t.external ? 'Managed by the emulator' : `${t.fixedMemory ? t.memory : vm.memory} MB`], ['Processor', t.remote ? 'x86-64 (QEMU/KVM)' : t.external ? 'x86-64 (Bochs)' : 'x86 (v86)']])}
+          ${sec('Display', [['Video Memory', t.remote ? 'Remote browser display' : t.external ? 'Terminal' : `${vm.vram || t.vram || 8} MB`]])}
           ${sec('Storage', [['Controller', esc(storage)]])}
-          ${sec('Network', [['Adapter 1', t.external || vm.network === false ? 'Not attached' : `${t.net === 'virtio' ? 'Virtio-net' : 'NE2000'} (NAT)`]])}
+          ${sec('Network', [['Adapter 1', t.remote ? 'Managed by remote host' : t.external || vm.network === false ? 'Not attached' : `${t.net === 'virtio' ? 'Virtio-net' : 'NE2000'} (NAT)`]])}
           ${sec('Saved State', [['State', running ? 'Running' : hasState ? `Saved ${new Date(vm.savedAt || Date.now()).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · ${fmtMB(FS.size(statePath(vm)))}` : 'None']])}
         </div>
         <div class="row" style="padding:0 20px 20px"><button class="danger" data-a="delete">${glyph('trash', 14)}Remove…</button></div>`
@@ -219,7 +233,7 @@ APPS.vm = ALL_APPS.vm = { name: 'VMBox', icon: realIcon('virtualbox'), cat: 'Sys
         <label class="field">Name<input name="name" required value="${esc(edit ? edit.name : t.name)}" maxlength="40"></label>
         <label class="field">Operating System<select name="tpl" ${edit ? 'disabled' : ''}>${groups.map(g => `<optgroup label="${g}">${VM_TEMPLATES.filter(x => x.group === g).map(x => `<option value="${x.id}" ${x.id === tid ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>
         <p class="muted small">${esc(t.desc || '')}</p>
-        ${t.external ? '' : `
+        ${t.external || t.remote ? '' : `
         <label class="field">Base Memory <span class="muted">${t.fixedMemory ? `(fixed at ${t.memory} MB by its snapshot)` : ''}</span>
           <div class="row"><input type="range" name="memory" min="16" max="2048" step="16" value="${edit?.memory || t.memory}" ${t.fixedMemory ? 'disabled' : ''} class="grow"><b class="mem-v">${edit?.memory || t.memory} MB</b></div></label>
         <label class="row small"><input type="checkbox" name="network" ${edit?.network === false ? '' : 'checked'} ${t.net === 'none' ? 'disabled' : ''}> Enable network</label>`}
@@ -229,7 +243,7 @@ APPS.vm = ALL_APPS.vm = { name: 'VMBox', icon: realIcon('virtualbox'), cat: 'Sys
           <input name="url" class="k-url ${src.kind === 'url' ? '' : 'hidden'}" placeholder="https://…/image.iso (must allow cross-site downloads)" value="${esc(src.url || '')}">
           <select name="type"><option value="cdrom" ${src.type === 'cdrom' ? 'selected' : ''}>CD/DVD (ISO)</option><option value="hda" ${src.type === 'hda' ? 'selected' : ''}>Hard disk image</option><option value="fda" ${src.type === 'fda' ? 'selected' : ''}>Floppy image</option></select></div>
           <p class="iso-note small muted">VMBox runs 32-bit x86 systems: Windows 9x/2000/XP-era, 32-bit Linux (i386/i686), DOS, BSD, ReactOS, Haiku and more. 64-bit-only ISOs won't boot.</p>` : ''}
-        <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" data-a="cancel">Cancel</button><button class="primary">${edit ? 'Save' : t.external ? 'Add' : 'Create'}</button></div></form>`;
+        <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" data-a="cancel">Cancel</button><button class="primary">${edit ? 'Save' : t.external || t.remote ? 'Add' : 'Create'}</button></div></form>`;
       const f = m.querySelector('form');
       f.tpl.onchange = () => { tid = f.tpl.value; render(); };
       if (f.memory) f.memory.oninput = () => m.querySelector('.mem-v').textContent = f.memory.value + ' MB';

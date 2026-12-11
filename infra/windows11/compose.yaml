@@ -1,0 +1,27 @@
+services:
+  windows11:
+    image: dockurr/windows:latest
+    container_name: webos-windows11
+    environment:
+      VERSION: "11"
+      RAM_SIZE: "6G"
+      CPU_CORES: "4"
+      DISK_SIZE: "96G"
+      USERNAME: ${WINDOWS_USERNAME:-HitBoy}
+      PASSWORD: ${WINDOWS_PASSWORD:?Set WINDOWS_PASSWORD in .env}
+      WEB: "Y"
+      DISPLAY: "web"
+    devices:
+      - /dev/kvm
+      - /dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    # Keep the web console private. Connect with an SSH tunnel; do not expose
+    # this port directly to the public internet.
+    ports:
+      - "127.0.0.1:8006:8006"
+    volumes:
+      - ./windows-storage:/storage
+      - ./shared:/shared
+    restart: unless-stopped
+    stop_grace_period: 2m
