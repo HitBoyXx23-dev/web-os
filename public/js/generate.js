@@ -133,7 +133,7 @@ async function loadFrame(prompt, style, size, file, signal) {
   return fetchPicture(genSrc(prompt, { style, width: size[0], height: size[1], seed }), signal);
 }
 
-function recordClip(frames, signal) {
+function recordClip(frames, signal, motion = 'cinematic') {
   const canvas = document.createElement('canvas');
   canvas.width = frames[0].width;
   canvas.height = frames[0].height;
@@ -165,13 +165,17 @@ function recordClip(frames, signal) {
         const local = t - i * hold;
         cx.fillStyle = '#000';
         cx.fillRect(0, 0, canvas.width, canvas.height);
-        const paint = (img, alpha, zoom) => {
+        const paint = (img, alpha, progress) => {
           cx.globalAlpha = alpha;
+          const zoom = motion === 'zoom-out' ? 0.055 * (1 - progress)
+            : motion === 'cinematic' ? 0.055 * progress : 0.075;
           const z = 1 + zoom;
           const dw = canvas.width * z, dh = canvas.height * z;
-          cx.drawImage(img, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
+          const pan = motion === 'pan-left' ? (progress - 0.5) * canvas.width * 0.075
+            : motion === 'pan-right' ? (0.5 - progress) * canvas.width * 0.075 : 0;
+          cx.drawImage(img, (canvas.width - dw) / 2 + pan, (canvas.height - dh) / 2, dw, dh);
         };
-        paint(frames[i], 1, (local / hold) * 0.045);
+        paint(frames[i], 1, local / hold);
         if (i + 1 < frames.length && local > hold - fade) paint(frames[i + 1], (local - (hold - fade)) / fade, 0);
         cx.globalAlpha = 1;
       } catch (e) {

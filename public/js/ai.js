@@ -42,7 +42,13 @@ const MEDIA_MODELS = [
   ['ghibli', 'Ghibli', 'Soft paint. Can use an attached picture'],
   ['counterfeit', 'Counterfeit', 'Anime. Can use an attached picture'],
 ];
-const AI_PROVIDERS = [['local', 'On this device'], ['site', 'On this site'], ['claude', 'Claude'], ['image', 'Image'], ['video', 'Video']];
+const VIDEO_MOTIONS = [
+  ['cinematic', 'Cinematic zoom', 'Slow push-in with a gentle ease'],
+  ['pan-left', 'Pan left', 'A smooth horizontal camera move'],
+  ['pan-right', 'Pan right', 'A smooth horizontal camera move'],
+  ['zoom-out', 'Pull back', 'A slow cinematic reveal'],
+];
+const AI_PROVIDERS = [['local', 'On this device'], ['site', 'On this site'], ['claude', 'Claude'], ['image', 'Image'], ['video', 'Motion clip']];
 const AI_SYSTEM = 'You are the assistant built into HitBoy Web-OS, a desktop that runs in a web browser. Be helpful, friendly and concise. Use Markdown for code.';
 
 // Minimal, safe Markdown: escape everything, then add code blocks, inline code, bold and line breaks.
@@ -57,16 +63,78 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     if (Array.isArray(saved)) msgs = saved.filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-40);
   } catch (e) { localStorage.removeItem('novaos.aiChat'); }
   let busy = false, abort = null, engine = null, engineModel = null, requestId = 0;
-  body.innerHTML = `<div class="ai"><header class="ai-head"><b>Assistant</b><span class="ai-who small muted"></span><span class="grow"></span>
-      <button class="ghost small" data-a="new">${glyph('plus', 14)}New chat</button><button class="ghost small" data-a="settings">${glyph('settings', 14)}Model</button></header>
-    <div class="ai-settings hidden"></div><div class="ai-log"></div>
-    <form class="ai-send"><div class="ai-pending" hidden></div><div class="ai-compose"><button type="button" class="icon-btn" data-a="file" title="Attach a picture">${glyph('image')}</button>
-      <input class="ai-file" type="file" accept="image/*" multiple hidden><textarea rows="1" placeholder="Ask anything…"></textarea><button class="primary" data-a="send">Send</button></div></form></div>`;
+  body.innerHTML = `<div class="ai-shell">
+    <aside class="ai-sidebar">
+      <div class="ai-brand"><span class="ai-brand-mark">✳</span><span>Web-OS <b>Assistant</b></span></div>
+      <button class="ai-new" data-a="new">${glyph('plus', 15)}<span>New chat</span><kbd>⌘ K</kbd></button>
+      <div class="ai-side-label">Workspace</div>
+      <button class="ai-side-link on" type="button"><span>◫</span> Chats</button>
+      <button class="ai-side-link" type="button" data-a="settings"><span>⚙</span> Models & tools</button>
+      <div class="ai-side-label ai-history-label">Recent</div>
+      <nav class="ai-chat-list"></nav>
+      <div class="ai-side-foot"><span class="ai-avatar">HB</span><span><b>HitBoy Web-OS</b><small>Personal workspace</small></span></div>
+    </aside>
+    <section class="ai-main">
+      <header class="ai-head"><div class="ai-head-title"><b>Assistant</b><span class="ai-who small muted"></span></div><span class="grow"></span>
+        <button class="ai-model-trigger" data-a="settings" title="Choose a model">${glyph('sliders', 14)}<span>Model</span></button>
+        <button class="ghost small ai-new-mobile" data-a="new" title="New chat">${glyph('plus', 15)}</button>
+      </header>
+      <div class="ai-settings hidden"></div><div class="ai-log"></div>
+      <form class="ai-send"><div class="ai-pending" hidden></div>
+        <div class="ai-composer-wrap"><div class="ai-compose">
+          <button type="button" class="icon-btn" data-a="file" title="Attach an image">${glyph('image')}</button>
+          <input class="ai-file" type="file" accept="image/*" multiple hidden>
+          <textarea rows="1" placeholder="Message Assistant…"></textarea>
+          <button class="primary ai-send-button" data-a="send" title="Send message">${glyph('arrow-up', 16)}</button>
+        </div><div class="ai-compose-hint">Enter to send · Shift + Enter for a new line</div></div>
+      </form>
+    </section>
+  </div>`;
   const $a = s => body.querySelector(s), log = $a('.ai-log'), ta = $a('textarea');
   let pending = [];
+  const CHAT_KEY = 'novaos.aiChats';
+  const chatTitle = list => (list.find(m => m.role === 'user' && m.content.trim())?.content || 'New chat').replace(/\s+/g, ' ').slice(0, 42);
+  let chats = [];
+  try {
+    const stored = JSON.parse(localStorage.getItem(CHAT_KEY) || '[]');
+    if (Array.isArray(stored)) chats = stored.filter(c => c && typeof c.id === 'string' && Array.isArray(c.messages)).slice(0, 30);
+  } catch (e) { chats = []; }
+  let activeChatId = localStorage.getItem('novaos.aiActiveChat') || '';
+  if (chats.length) {
+    const active = chats.find(c => c.id === activeChatId) || chats[0];
+    activeChatId = active.id;
+    msgs = active.messages.filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-40);
+  } else {
+    activeChatId = 'chat-' + Date.now().toString(36);
+    chats = [{ id: activeChatId, title: chatTitle(msgs), updatedAt: Date.now(), messages: msgs.slice(-40) }];
+  }
+  const renderChatList = () => {
+    const nav = $a('.ai-chat-list');
+    if (!nav) return;
+    nav.innerHTML = chats.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(c =>
+      `<button class="ai-chat-item ${c.id === activeChatId ? 'active' : ''}" data-chat="${esc(c.id)}" title="${esc(c.title || 'New chat')}"><span class="ai-chat-dot"></span><span>${esc(c.title || 'New chat')}</span></button>`
+    ).join('') || '<p class="ai-no-chats">Your conversations will appear here.</p>';
+  };
   const save = () => {
-    try { localStorage.setItem('novaos.aiChat', JSON.stringify(msgs.slice(-40))); }
-    catch (e) { OS.toast('Chat history could not be saved. Browser storage may be full.'); }
+    try {
+      const current = chats.find(c => c.id === activeChatId) || { id: activeChatId };
+      current.messages = msgs.slice(-40);
+      current.title = chatTitle(msgs);
+      current.updatedAt = Date.now();
+      if (!chats.some(c => c.id === activeChatId)) chats.unshift(current);
+      chats = chats.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 30);
+      localStorage.setItem('novaos.aiChat', JSON.stringify(msgs.slice(-40)));
+      localStorage.setItem(CHAT_KEY, JSON.stringify(chats));
+      localStorage.setItem('novaos.aiActiveChat', activeChatId);
+      renderChatList();
+    } catch (e) { OS.toast('Chat history could not be saved. Browser storage may be full.'); }
+  };
+  const newConversation = () => {
+    activeChatId = 'chat-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    msgs = [];
+    chats.unshift({ id: activeChatId, title: 'New chat', updatedAt: Date.now(), messages: [] });
+    chats = chats.slice(0, 30);
+    save(); draw();
   };
   const historyForClaude = () => {
     const history = msgs.slice(0, -1).filter(m => m && (m.role === 'user' || m.role === 'assistant'))
@@ -85,10 +153,10 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     const c = cfg();
     $a('.ai-who').textContent = c.provider === 'claude' ? '· Claude Opus 5.5 (your API key)'
       : c.provider === 'image' ? '· Image · ' + modelName(c)
-      : c.provider === 'video' ? '· Video · ' + modelName(c)
+      : c.provider === 'video' ? '· Motion clip · ' + modelName(c)
       : c.provider === 'site' ? '· ' + modelName(c) + ' on this site'
       : '· ' + modelName(c) + ' on this device';
-    ta.placeholder = c.provider === 'image' ? 'Describe a picture…' : c.provider === 'video' ? 'Describe a clip…' : 'Ask anything…';
+    ta.placeholder = c.provider === 'image' ? 'Describe an image…' : c.provider === 'video' ? 'Describe a scene to animate…' : 'Message Assistant…';
   };
   const mediaHtml = m => {
     if (!m.media || !FS.exists(m.media.path)) return '';
@@ -106,9 +174,10 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     mediaUrls.splice(0).forEach(u => URL.revokeObjectURL(u));
     const c = cfg();
     const ideas = c.provider === 'image' ? GEN_IMAGE_IDEAS : c.provider === 'video' ? GEN_VIDEO_IDEAS : ['Explain how a web proxy works', 'Write a Python script that renames files', 'Give me 5 co-op game ideas', 'Help me study for a biology test'];
-    log.innerHTML = msgs.length ? msgs.map(m => `<div class="ai-msg ${m.role}">${m.role === 'user' ? esc(m.content).replace(/\n/g, '<br>') + shotsHtml(m) : aiMd(m.content) + mediaHtml(m)}</div>`).join('')
+    log.innerHTML = msgs.length ? msgs.map((m, i) => `<div class="ai-msg ${m.role}"><div class="ai-msg-content">${m.role === 'user' ? esc(m.content).replace(/\n/g, '<br>') + shotsHtml(m) : aiMd(m.content) + mediaHtml(m)}</div>${m.role === 'assistant' && m.content && m.content !== '…' ? `<div class="ai-msg-actions"><button type="button" data-copy-msg="${i}" title="Copy response">${glyph('copy', 13)}<span>Copy</span></button></div>` : ''}</div>`).join('')
       : `<div class="ai-empty">${tile({ mono: 'AI', bg: '#7c3aed' }, 56)}<h3>How can I help?</h3><p class="muted">Chat on this device or on this site, or switch to Claude, Image, or Video in <b>Model</b>. Attach a picture with the button below. Pictures save to Pictures and clips save to Videos.</p>
         <div class="ai-ideas">${ideas.map(t => `<button data-idea="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
+    renderChatList();
     log.scrollTop = 1e9;
   };
   const drawPending = () => {
@@ -139,11 +208,13 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
   const settings = () => {
     const c = cfg(), box = $a('.ai-settings');
     const models = c.provider === 'image' || c.provider === 'video' ? MEDIA_MODELS : c.provider === 'site' ? SITE_MODELS : c.provider === 'local' ? LOCAL_MODELS : null;
-    box.innerHTML = `<div class="seg">${AI_PROVIDERS.map(([k, n]) => `<button data-prov="${k}" class="${c.provider === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+    box.innerHTML = `<div class="ai-settings-title"><div><b>Choose a model</b><small>Switch between local, hosted and creative tools.</small></div><button class="icon-btn" data-a="settings-close" title="Close">${glyph('close', 14)}</button></div>
+      <div class="seg">${AI_PROVIDERS.map(([k, n]) => `<button data-prov="${k}" class="${c.provider === k ? 'on' : ''}">${n}</button>`).join('')}</div>
       ${models ? `<div class="ai-models">${models.map(([id, n, d]) => `<label><input type="radio" name="aim" value="${id}" ${c.model === id ? 'checked' : ''}><b>${n}</b><small>${d}</small></label>`).join('')}</div>
-        <p class="small muted">${c.provider === 'local' ? 'Downloaded once, then cached. Needs a browser with WebGPU (Chrome, Edge, recent Safari/Firefox) and a few GB of free memory. This model cannot see attached pictures.' : c.provider === 'site' ? 'Runs on this site. Nothing to download. A reply can take a minute.' : 'Made on this site from the description you type. The result is saved in Files. Flat 2D and the other Horde looks can use an attached picture. MOSS follows the words. These can take a few minutes. A video clip is a short move of that picture.'}</p>`
+        ${c.provider === 'video' ? `<label class="ai-motion-field">Motion style<select class="ai-motion">${VIDEO_MOTIONS.map(([id, name, desc]) => `<option value="${id}" ${(localStorage.getItem('novaos.aiMotion') || 'cinematic') === id ? 'selected' : ''}>${name} · ${desc}</option>`).join('')}</select></label><p class="ai-disclaimer">This creates a short animated still image (about 3 seconds), not a true text-to-video model. A real video-model provider is not connected yet.</p>` : ''}
+        <p class="small muted">${c.provider === 'local' ? 'Runs on your device using WebGPU. Models download once and are cached. Requires several GB of free memory; local models cannot currently read attached pictures.' : c.provider === 'site' ? 'Hosted text models on this site. No model download required; public queue times may vary.' : 'Image models run through the connected image-generation services. Results are saved in Files.'}</p>`
       : `<label class="field">Anthropic API key<input type="password" class="ai-key" placeholder="sk-ant-…" value="${esc(c.key)}" autocomplete="off"></label>
-        <p class="small muted">Uses Claude Opus 5.5. Get a key at console.anthropic.com. The key is stored only in this browser — don't save it on a shared computer. Usage is billed to your Anthropic account. Attached pictures are sent with the message so Claude can see them.</p>`}`;
+        <p class="small muted">Uses Claude Opus 5.5. Get a key at console.anthropic.com. The key is stored only in this browser. Usage is billed to your Anthropic account. Attached pictures are sent with the message so Claude can see them.</p>`}`;
   };
   const push = (role, content) => { msgs.push({ role, content }); draw(); return msgs[msgs.length - 1]; };
   const setBusy = b => { busy = b; $a('[data-a=send]').textContent = b ? 'Stop' : 'Send'; };
@@ -220,7 +291,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     const size = video ? GEN_SIZES.wide : GEN_SIZES.square;
     const ctl = new AbortController(); abort = () => ctl.abort();
     const horde = !!HORDE_IMAGE[style];
-    out.content = horde ? 'Drawing. This can take a few minutes.' : video ? 'Making the clip…' : 'Making the picture…'; render();
+    out.content = horde ? 'Drawing. This can take a few minutes.' : video ? 'Creating a motion clip from a generated still…' : 'Making the picture…'; render();
     const ask = (msgs.at(-2).content || '').trim() || 'A picture';
     let picture;
     if (horde) {
@@ -234,7 +305,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     }
     let blob = picture.blob;
     try {
-      if (video) { out.content = 'Recording the clip…'; render(); blob = await recordClip([picture.frame], ctl.signal); }
+      if (video) { out.content = 'Rendering the motion clip…'; render(); blob = await recordClip([picture.frame], ctl.signal, localStorage.getItem('novaos.aiMotion') || 'cinematic'); }
     } finally { picture.frame.close(); }
     const base = (ask.replace(/[^\w .-]+/g, '').trim().slice(0, 40) || (video ? 'clip' : 'picture')) + (video ? '.webm' : '.jpg');
     const path = FS.freeName(video ? '/Videos' : '/Pictures', base);
@@ -291,9 +362,25 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     if (a === 'new') {
       requestId++;
       abort?.(); abort = null; setBusy(false);
-      msgs = [];
       pending.splice(0).forEach(p => URL.revokeObjectURL(p.url));
-      drawPending(); save(); draw();
+      drawPending(); newConversation();
+    }
+    if (a === 'settings-close') $a('.ai-settings').classList.add('hidden');
+    const chatItem = e.target.closest('[data-chat]');
+    if (chatItem && chatItem.dataset.chat !== activeChatId) {
+      requestId++; abort?.(); abort = null; setBusy(false);
+      const selected = chats.find(c => c.id === chatItem.dataset.chat);
+      if (selected) {
+        activeChatId = selected.id;
+        msgs = selected.messages.slice(-40);
+        localStorage.setItem('novaos.aiActiveChat', activeChatId);
+        draw(); save();
+      }
+    }
+    const copyButton = e.target.closest('[data-copy-msg]');
+    if (copyButton) {
+      const message = msgs[Number(copyButton.dataset.copyMsg)];
+      if (message) navigator.clipboard?.writeText(message.content || '').then(() => OS.toast('Copied.')).catch(() => OS.toast('Could not copy this response.'));
     }
     if (a === 'file') $a('.ai-file').click();
     const drop = e.target.closest('[data-drop]'); if (drop) { const [gone] = pending.splice(+drop.dataset.drop, 1); if (gone) URL.revokeObjectURL(gone.url); drawPending(); }
@@ -309,6 +396,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
   };
   body.onchange = e => {
     if (e.target.name === 'aim') { localStorage.setItem('novaos.aiModel', e.target.value); who(); }
+    if (e.target.classList.contains('ai-motion')) localStorage.setItem('novaos.aiMotion', e.target.value);
     if (e.target.classList.contains('ai-key')) { localStorage.setItem('novaos.aiKey', e.target.value.trim()); }
   };
   $a('.ai-file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
