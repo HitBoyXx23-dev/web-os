@@ -720,7 +720,7 @@ async function proxyTest(out) {
       const text = await r.text();
       const ms = Math.round(performance.now() - started);
       if (blocked(text, r)) row(`${engineName(engine)} · ${name}`, false, `the site blocked this server (HTTP ${r.status})`);
-      else row(`${engineName(engine)} · ${name}`, r.ok && /text\\/html/i.test(r.headers.get('content-type') || ''), `HTTP ${r.status} · ${ms} ms`);
+      else row(`${engineName(engine)} · ${name}`, r.ok && /text\/html/i.test(r.headers.get('content-type') || ''), `HTTP ${r.status} · ${ms} ms`);
     } catch (e) { row(`${engineName(engine)} · ${name}`, false, e.name === 'AbortError' ? 'timed out after 12 seconds' : e.message.slice(0, 120)); }
     finally { clearTimeout(timer); }
   };
