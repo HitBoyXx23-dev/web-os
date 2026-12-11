@@ -45,3 +45,5 @@
 - Before creating a service-worker-side `BareClient`, the direct port is ping-validated with a bounded MessageChannel handshake. Nonresponsive ports are discarded and another active page can supply a fresh one.
 
 - Scramjet v1 also bundles a separate BareMux client internally. Its service-worker fetch path now receives the same validated direct-port `BareClient` as HitBoy Proxy, avoiding a second independent all-tabs discovery loop inside `scramjet.all.js`.
+
+- The Scramjet direct-client integration is shipped in service-worker build `novaos-v36`, forcing clients on v35 to replace the worker and reload.
