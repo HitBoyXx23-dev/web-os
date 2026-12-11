@@ -35,8 +35,8 @@ test('HitBoy keeps its BareMux connection alive', () => {
 });
 
 test('Assistant redesign is loaded with a cache-busted URL and registered as an app', () => {
-  assert.match(index, /js\/ai\.js\?v=assistant-redesign-3/);
-  assert.match(index, /css\/os\.css\?v=assistant-redesign-3/);
+  assert.match(index, /js\/ai\.js\?v=assistant-redesign-4/);
+  assert.match(index, /css\/os\.css\?v=assistant-redesign-4/);
   assert.match(ai, /APPS\.assistant = ALL_APPS\.assistant/);
   assert.match(css, /\.ai-shell/);
   assert.match(os, /const DEFAULT_DOCK = \['assistant'/);

@@ -344,7 +344,7 @@ async function registerHitBoyWorker() {
   let removedLegacy = false;
   for (const reg of regs) {
     const script = reg.active?.scriptURL || reg.waiting?.scriptURL || reg.installing?.scriptURL || '';
-    if (reg.scope !== scope && /\\/uv\\/uv\\.sw\\.js(?:$|\\?)/.test(script)) {
+    if (reg.scope !== scope && /\/uv\/uv\.sw\.js(?:$|\?)/.test(script)) {
       await reg.unregister(); removedLegacy = true;
     }
   }
