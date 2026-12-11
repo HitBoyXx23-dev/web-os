@@ -248,8 +248,8 @@ APPS.vm = ALL_APPS.vm = { name: 'VMBox', icon: realIcon('virtualbox'), cat: 'Sys
         note.textContent = windows11
           ? 'Windows 11 cannot boot in the current VMBox engine. v86 emulates a 32-bit PC and has no x86-64 UEFI, TPM 2.0 or Secure Boot support. Do not create this VM yet; Windows 11 support needs the separate QEMU/KVM backend.'
           : r.arch === '64'
-            ? \`This looks like a 64-bit (x86-64) system\${r.label ? \` (“\${r.label}”)\` : ''}. VMBox emulates a 32-bit PC, so it will not boot. A compatible x86-64 backend is required.\`
-            : r.arch === '32' ? \`Looks like a 32-bit system\${r.label ? \` (“\${r.label}”)\` : ''} — compatible with the current v86 engine. Give it enough memory (most need 256–1024 MB).\` : '';
+            ? `This looks like a 64-bit (x86-64) system${r.label ? ` (“${r.label}”)` : ''}. VMBox emulates a 32-bit PC, so it will not boot. A compatible x86-64 backend is required.`
+            : r.arch === '32' ? `Looks like a 32-bit system${r.label ? ` (“${r.label}”)` : ''} — compatible with the current v86 engine. Give it enough memory (most need 256–1024 MB).` : '';
       };
       m.querySelector('[data-a=pick]')?.addEventListener('click', async () => { const p = await FilePicker(win, { mode: 'open', start: FS.isDir('/VMs') ? '/VMs' : '/' }); if (p) { f.path.value = p; f.type.value = guessType(p); checkImage(p); } });
       m.querySelector('[data-a=upload]')?.addEventListener('click', () => fileIn.click());
