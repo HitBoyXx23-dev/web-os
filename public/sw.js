@@ -1,23 +1,20 @@
 // HitBoy Web-OS service worker (scope: the site root).
 // 1. HitBoy Proxy (public/hitboy/engine.js, this site's own rewriter)
 // 2. Scramjet (separate page engine)
-// 3. Ultraviolet still answers old /uv/ links; it is not the HitBoy engine
 // 4. Offline cache for the OS itself.
 importScripts('scram/scramjet.all.js');
-importScripts('uv/uv.bundle.js', 'uv/uv.config.js', 'uv/uv.sw.js');
 importScripts('baremux/index.js');
 importScripts('hitboy/engine.js');
 
 const { ScramjetServiceWorker } = $scramjetLoadWorker();
 const scramjet = new ScramjetServiceWorker();
-const uv = new UVServiceWorker();
 
-const CACHE = 'novaos-v32';
+const CACHE = 'novaos-v33';
 const BASE = new URL('./', self.location).pathname;
 // Small core needed to boot offline, including the HitBoy rewriter; everything else is cached the first time it's used.
 const SHELL = ['', 'index.html', 'css/os.css', 'css/shells.css', 'manifest.webmanifest',
   ...['icons', 'fs', 'wm', 'games', 'dos', 'browser', 'apps', 'vmbox', 'fatimg', 'runners', 'catalog', 'catalog-data', 'chat', 'ai', 'generate', 'code', 'friendslop', 'live', 'doodle', 'games2', 'games3d', 'linux', 'users', 'setup', 'shells', 'os', 'arrange'].map(f => `js/${f}.js`),
-  'scram/scramjet.all.js', 'uv/uv.bundle.js', 'uv/uv.config.js', 'baremux/index.js', 'hitboy/engine.js'].map(p => BASE + p);
+  'scram/scramjet.all.js', 'baremux/index.js', 'hitboy/engine.js'].map(p => BASE + p);
 
 self.addEventListener('install', e => {
   self.skipWaiting();
@@ -80,16 +77,15 @@ function proxiedTarget(url) {
     const hit = self.HitBoyProxy && HitBoyProxy.targetOf(url.href, BASE);
     if (hit) return hit;
     if (url.pathname.startsWith(BASE + 'scramjet/')) return new URL(decodeURIComponent(url.pathname.slice(BASE.length + 9)));
-    if (url.pathname.startsWith(__uv$config.prefix)) return new URL(__uv$config.decodeUrl(url.pathname.slice(__uv$config.prefix.length)));
   } catch (e) {}
   return null;
 }
 
-const PROXY_PREFIXES = [BASE + 'hb/', BASE + 'scramjet/', BASE + 'uv/'];
+const PROXY_PREFIXES = [BASE + 'hb/', BASE + 'scramjet/'];
 const proxyPath = path => PROXY_PREFIXES.some(p => path.startsWith(p));
 // Proxied pages are same-origin with the desktop, so a framed site can reach the real top window.
 // Hide that window: top stays inside the proxy, and parent does too when the parent is the desktop.
-const FRAME_GUARD = `<script>(function(){try{var w=window,marks=${JSON.stringify([BASE + 'hb/', BASE + 'scramjet/', BASE + 'uv/'])};function proxied(win){try{var p=String(win.location.pathname);for(var i=0;i<marks.length;i++)if(p.indexOf(marks[i])===0)return true;}catch(e){}return false;}if(!proxied(w))return;var topProxy=w;try{var p=w;while(p.parent&&p.parent!==p&&proxied(p.parent))p=p.parent;topProxy=p;}catch(e){}try{Object.defineProperty(w,"top",{configurable:true,get:function(){return topProxy;}});}catch(e){}try{if(w.parent&&!proxied(w.parent))Object.defineProperty(w,"parent",{configurable:true,get:function(){return w;}});}catch(e){}}catch(e){}})();</script>`;
+const FRAME_GUARD = `<script>(function(){try{var w=window,marks=${JSON.stringify([BASE + 'hb/', BASE + 'scramjet/'])};function proxied(win){try{var p=String(win.location.pathname);for(var i=0;i<marks.length;i++)if(p.indexOf(marks[i])===0)return true;}catch(e){}return false;}if(!proxied(w))return;var topProxy=w;try{var p=w;while(p.parent&&p.parent!==p&&proxied(p.parent))p=p.parent;topProxy=p;}catch(e){}try{Object.defineProperty(w,"top",{configurable:true,get:function(){return topProxy;}});}catch(e){}try{if(w.parent&&!proxied(w.parent))Object.defineProperty(w,"parent",{configurable:true,get:function(){return w;}});}catch(e){}}catch(e){}})();</script>`;
 
 const HB_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 let hbClient = null;
@@ -154,7 +150,6 @@ self.addEventListener('fetch', event => {
       }
       await scramjet.loadConfig();
       if (scramjet.route(event)) return shield(event, await scramjet.fetch(event));
-      if (uv.route(event)) return shield(event, await uv.fetch(event));
       if (url.pathname.startsWith(BASE + 'api/')) return fetch(event.request);
       if (url.pathname.startsWith(ISOLATED) && url.pathname.includes('/image/')) return isolate(event.request, await fetch(event.request));
       if (proxyPath(url.pathname)) return new Response('There was an error loading this page.', { status: 502, headers: { 'content-type': 'text/plain; charset=utf-8' } });

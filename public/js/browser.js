@@ -4,13 +4,11 @@
 const BASE = location.pathname.replace(/[^/]*$/, '');
 
 const WebProxy = {
-  _ready: null, _sj: null,
+  _ready: null, _sj: null, _connection: null,
   ENGINES: { hitboy: 'HitBoy Proxy', scramjet: 'Scramjet' },
   TRANSPORTS: { hitboy: 'Automatic', libcurl: 'libcurl only', epoxy: 'Epoxy only' },
   engine() { return this.ENGINES[OS.cfg.engine] ? OS.cfg.engine : 'hitboy'; },
-  // Older builds stored a per-site Ultraviolet fallback here. HitBoy no longer uses that.
-  siteEngines() { try { return JSON.parse(localStorage.getItem('novaos.pxSites')) || {}; } catch (e) { return {}; } },
-  setSiteEngine() {},
+  // HitBoy and Scramjet are the only page engines. Legacy UV paths are not routed.
   engineFor(url) {
     if (this.engine() === 'scramjet') return 'scramjet';
     if (url) {
@@ -77,7 +75,7 @@ const WebProxy = {
   },
   async setTransport() {
     this._auto = await this.pickRelay();
-    const conn = new BareMux.BareMuxConnection(BASE + 'baremux/worker.js');
+    const conn = this._connection || (this._connection = new BareMux.BareMuxConnection(BASE + 'baremux/worker.js'));
     // HitBoy Proxy transport: libcurl.js first, Epoxy automatically for sites that fail there (hitboy/transport.mjs).
     if (this.transport() === 'hitboy') await conn.setTransport(BASE + 'hitboy/transport.mjs', [{ wisp: this.wispUrl() }]);
     else if (this.transport() === 'libcurl') await conn.setTransport(BASE + 'libcurl/index.mjs', [{ websocket: this.wispUrl() }]);
@@ -85,7 +83,6 @@ const WebProxy = {
   },
   encode(url, eng = this.engineFor(url)) {
     if (eng === 'scramjet') return this._sj.encodeUrl(url);
-    if (eng === 'uv' && self.__uv$config) return __uv$config.prefix + __uv$config.encodeUrl(url);
     return HitBoyProxy.encode(url, BASE);
   },
   // Real URL behind a proxied path+query, from whichever engine served it.
@@ -94,7 +91,6 @@ const WebProxy = {
       const hit = HitBoyProxy.targetOf(location.origin + path, BASE);
       if (hit) return hit.href;
     } catch (e) {}
-    if (self.__uv$config && path.startsWith(__uv$config.prefix)) return __uv$config.decodeUrl(path.slice(__uv$config.prefix.length));
     if (this._sj && path.startsWith(BASE + 'scramjet/')) { try { return this._sj.decodeUrl(location.origin + path); } catch (e) {} }
     return null;
   },

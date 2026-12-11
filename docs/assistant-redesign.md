@@ -17,3 +17,11 @@
 - Conversations are saved in `novaos.aiChats`, with the active chat in `novaos.aiActiveChat`.
 - Existing `novaos.aiChat` history is migrated into the first saved conversation.
 - Up to 30 conversations and 40 messages per conversation are retained locally.
+
+
+## Proxy engine separation
+- HitBoy Proxy is the project's own `/hb/` page engine in `public/hitboy/engine.js`, with its own URL format and HTML/CSS/DOM URL rewriting.
+- Scramjet remains the independent Scramjet implementation under `/scramjet/`, loaded from the vendored Scramjet package.
+- Ultraviolet is not an active engine and is no longer imported or routed by the OS. Legacy `/uv/` routes are not used.
+- HitBoy's custom transport adapter is `public/hitboy/transport.mjs`; it currently uses BareMux/Wisp and the libcurl/Epoxy transport libraries for network carriage. Those are transport dependencies, not the HitBoy page-rewriting engine.
+- The BareMux connection is retained by `WebProxy` so it remains reachable while the service worker uses its SharedWorker port.
