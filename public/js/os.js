@@ -103,7 +103,7 @@ const OS = {
 
   warmProxy() {
     if (this.cfg.proxy === false || typeof WebProxy === 'undefined' || !WebProxy.supported()) return;
-    WebProxy.ready().then(() => WebProxy.setTransport()).catch(() => {});
+    WebProxy.ready().catch(() => {});
   },
   enterDesktop(unlocking) {
     if (/[#&]live=/.test(location.hash)) setTimeout(() => this.launch('live'), 300);
@@ -311,7 +311,7 @@ const OS = {
   },
   async proxyStatus() {
     if (this.cfg.proxy === false) return [false, 'Proxy off — sites load directly'];
-    try { await WebProxy.ready(); return [true, 'HitBoy Proxy is connected to this site']; } catch (e) { return [false, e.message]; }
+    try { await WebProxy.ready(); return [true, `${WebProxy.engine() === 'scramjet' ? 'Scramjet' : 'HitBoy Proxy'} is initialized and the Wisp relay is reachable`]; } catch (e) { return [false, e.message]; }
   },
   updateProxyDot() { this.proxyStatus().then(([ok]) => { const d = $('#px-dot'); if (d) d.className = 'dot ' + (ok ? 'ok' : 'bad'); }); },
 

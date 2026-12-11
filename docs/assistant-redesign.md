@@ -72,3 +72,11 @@
 
 - The browser now pauses and suspends its active page when its OS window is minimized or the containing browser tab becomes hidden. Restoring the window reloads a suspended page. YouTube video/audio sources are detached when suspended to release network and media resources.
 - Settings → Proxy → Run test now probes actual service-worker page routes through both HitBoy Proxy and Scramjet for Discord, YouTube, and Spotify, in addition to the existing YouTube video endpoint and broader transport checks. Engine probes have a 12-second timeout and report the engine and site separately.
+
+
+## Scramjet-first proxy startup and Vercel diagnostics
+
+- Scramjet is now the default page engine for users without a saved engine preference. An explicitly selected engine remains respected.
+- Proxy transport initialization is idempotent: concurrent startup callers share one pending setup, and already-configured transport is not configured again. Changing the connection transport still applies the new setting.
+- Desktop startup and the proxy diagnostics no longer invoke a second transport initialization after `WebProxy.ready()`; that method already initializes the controller, service worker, and transport.
+- The new-tab and Settings status labels now identify Scramjet and say the relay is reachable/initialized, rather than claiming that an arbitrary website fetch has succeeded.

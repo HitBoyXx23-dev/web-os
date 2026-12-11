@@ -113,3 +113,22 @@ test('offline shell install fails atomically rather than replacing a healthy old
   assert.ok(sw.includes('const excess = keys.length - CACHE_MAX_ENTRIES'));
   assert.ok(sw.includes('keys.slice(0, excess).map(key => c.delete(key))'));
 });
+
+
+test('Scramjet is the default engine when no preference has been saved', () => {
+  assert.match(browser, /engine\(\) \{ return this\.ENGINES\[OS\.cfg\.engine\] \? OS\.cfg\.engine : 'scramjet'; \}/);
+  assert.match(browser, /if \(this\.engine\(\) === 'scramjet'\) return 'scramjet';/);
+});
+
+test('proxy initialization configures transport only once even when startup callers overlap', () => {
+  assert.match(browser, /if \(this\._transportKey === key\) return Promise\.resolve\(\)/);
+  assert.match(browser, /if \(this\._transportPending\?\.key === key\) return this\._transportPending\.promise/);
+  assert.match(os, /WebProxy\.ready\(\)\.catch\(\(\) => \{\}\)/);
+  assert.doesNotMatch(os, /WebProxy\.ready\(\)\.then\(\(\) => WebProxy\.setTransport\(\)\)/);
+  assert.match(browser, /try \{ await WebProxy\.ready\(\); \} catch \(e\) \{ return row\('Proxy', false, e\.message\); \}/);
+});
+
+test('proxy status reports the selected engine and relay readiness without claiming a page fetch', () => {
+  assert.match(os, /WebProxy\.engine\(\) === 'scramjet' \? 'Scramjet' : 'HitBoy Proxy'/);
+  assert.match(os, /Wisp relay is reachable/);
+});

@@ -24,10 +24,10 @@ if ('serviceWorker' in navigator && typeof SharedWorker !== 'undefined') {
 }
 
 const WebProxy = {
-  _ready: null, _sj: null, _connection: null,
+  _ready: null, _sj: null, _connection: null, _transportKey: null, _transportPending: null,
   ENGINES: { hitboy: 'HitBoy Proxy', scramjet: 'Scramjet' },
   TRANSPORTS: { hitboy: 'Automatic', libcurl: 'libcurl only', epoxy: 'Epoxy only' },
-  engine() { return this.ENGINES[OS.cfg.engine] ? OS.cfg.engine : 'hitboy'; },
+  engine() { return this.ENGINES[OS.cfg.engine] ? OS.cfg.engine : 'scramjet'; },
   // HitBoy and Scramjet are the only page engines. Legacy UV paths are not routed.
   engineFor(url) {
     if (this.engine() === 'scramjet') return 'scramjet';
@@ -96,7 +96,11 @@ const WebProxy = {
     for (const db of ['$scramjet', '__op']) await new Promise(res => { const r = indexedDB.deleteDatabase(db); r.onsuccess = r.onerror = r.onblocked = res; });
     try { localStorage.removeItem('novaos.pxSites'); } catch (e) {}
   },
-  async setTransport() {
+  setTransport() {
+    const key = this.transport() + '|' + this.ownWisp();
+    if (this._transportKey === key) return Promise.resolve();
+    if (this._transportPending?.key === key) return this._transportPending.promise;
+    const promise = (async () => {
     let timer;
     try {
       this._auto = await this.pickRelay();
@@ -112,13 +116,18 @@ const WebProxy = {
       await Promise.race([setup, new Promise((_, reject) => {
         timer = setTimeout(() => reject(new Error('BareMux did not finish initializing within 12 seconds. Check the SharedWorker script and browser support.')), 12000);
       })]);
+      this._transportKey = key;
     } catch (error) {
       try { this._connection?.worker?.port?.close?.(); } catch (e) {}
       this._connection = null;
+      this._transportKey = null;
       throw error;
     } finally {
       clearTimeout(timer);
     }
+    })().finally(() => { if (this._transportPending?.promise === promise) this._transportPending = null; });
+    this._transportPending = { key, promise };
+    return promise;
   },
   encode(url, eng = this.engineFor(url)) {
     if (eng === 'scramjet') return this._sj.encodeUrl(url);
@@ -261,7 +270,7 @@ function BrowserApp(body, win, opts = {}) {
     <div class="shortcuts">${[...QUICK_LINKS, ...(OS.cfg.bookmarks || []).map(b => ({ name: b.title, url: b.url }))].slice(0, 16).map(l =>
       `<div class="app-cell" data-url="${esc(l.url)}" title="${esc(l.url)}">${tile(l.img ? realIcon(l.img) : { mono: l.mono || monoOf(l.url), bg: l.bg || '#52525b' }, 40)}<span style="max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(l.name)}</span></div>`).join('')}</div>
     ${recentBlock}
-    <div class="status-line"><span class="dot"></span><span class="nt-status">${proxyOn() ? 'Connecting to proxy…' : 'Proxy is off. Sites load directly.'}</span></div></div>`;
+    <div class="status-line"><span class="dot"></span><span class="nt-status">${proxyOn() ? `Connecting to ${engineName(WebProxy.engine())}…` : 'Proxy is off. Sites load directly.'}</span></div></div>`;
   };
 
   // Background pages are allowed a short grace period, then their iframe is
@@ -697,7 +706,7 @@ async function proxyTest(out) {
   out.innerHTML = '';
   const u = WebProxy.ownWisp();
   { const t0 = performance.now(), ok = await WebProxy.probe(u, 4000); row('This site', ok, ok ? `connected in ${Math.round(performance.now() - t0)} ms` : 'no answer'); }
-  try { await WebProxy.ready(); await WebProxy.setTransport(); } catch (e) { return row('Proxy', false, e.message); }
+  try { await WebProxy.ready(); } catch (e) { return row('Proxy', false, e.message); }
   row('Server', null, location.host);
   {
     const t0 = performance.now();
