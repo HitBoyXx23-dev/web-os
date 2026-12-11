@@ -12,13 +12,14 @@ if ('serviceWorker' in navigator && typeof SharedWorker !== 'undefined') {
     const reply = event.ports?.[0];
     if (!reply) return;
     try {
-      const bridge = new SharedWorker(BASE + 'baremux/worker.js', 'bare-mux-worker');
+      // Use the default SharedWorker name, exactly like BareMuxConnection, so this
+      // port joins the same worker instance that owns the configured transport.
+      const bridge = new SharedWorker(BASE + 'baremux/worker.js');
       hitboyBareMuxBridge = bridge;
       reply.postMessage({ port: bridge.port }, [bridge.port]);
+      // Do not close reply here: the transferred MessagePort delivery is asynchronous.
     } catch (error) {
       reply.postMessage({ error: error?.message || 'SharedWorker is unavailable.' });
-    } finally {
-      reply.close();
     }
   });
 }

@@ -9,8 +9,8 @@ importScripts('hitboy/engine.js');
 const { ScramjetServiceWorker } = $scramjetLoadWorker();
 const scramjet = new ScramjetServiceWorker();
 
-const BUILD = 'novaos-v41';
-const CACHE = 'novaos-v41';
+const BUILD = 'novaos-v42';
+const CACHE = 'novaos-v42';
 const CACHE_MAX_ENTRIES = 180;
 const BASE = new URL('./', self.location).pathname;
 // Small core needed to boot offline, including the HitBoy rewriter; everything else is cached the first time it's used.
@@ -99,7 +99,7 @@ const PROXY_PREFIXES = [BASE + 'hb/', BASE + 'scramjet/'];
 const proxyPath = path => PROXY_PREFIXES.some(p => path.startsWith(p));
 // Proxied pages are same-origin with the desktop, so a framed site can reach the real top window.
 // Hide that window: top stays inside the proxy, and parent does too when the parent is the desktop.
-const FRAME_GUARD = `<script>(function(){try{var w=window,marks=${JSON.stringify([BASE + 'hb/', BASE + 'scramjet/'])};function proxied(win){try{var p=String(win.location.pathname);for(var i=0;i<marks.length;i++)if(p.indexOf(marks[i])===0)return true;}catch(e){}return false;}if(!proxied(w))return;var topProxy=w;try{var p=w;while(p.parent&&p.parent!==p&&proxied(p.parent))p=p.parent;topProxy=p;}catch(e){}try{Object.defineProperty(w,"top",{configurable:true,get:function(){return topProxy;}});}catch(e){}try{if(w.parent&&!proxied(w.parent))Object.defineProperty(w,"parent",{configurable:true,get:function(){return w;}});}catch(e){}}catch(e){}})();</script>`;
+const FRAME_GUARD = `<script>(function(){try{var w=window,marks=${JSON.stringify([BASE + 'hb/', BASE + 'scramjet/'])};function proxied(win){try{var p=String(win.location.pathname);for(var i=0;i<marks.length;i++)if(p.indexOf(marks[i])===0)return true;}catch(e){}return false;}if(!proxied(w))return;w.addEventListener("contextmenu",function(e){e.preventDefault();},true);var topProxy=w;try{var p=w;while(p.parent&&p.parent!==p&&proxied(p.parent))p=p.parent;topProxy=p;}catch(e){}try{Object.defineProperty(w,"top",{configurable:true,get:function(){return topProxy;}});}catch(e){}try{if(w.parent&&!proxied(w.parent))Object.defineProperty(w,"parent",{configurable:true,get:function(){return w;}});}catch(e){}}catch(e){}})();</script>`;
 
 const HB_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 let hbClient = null;

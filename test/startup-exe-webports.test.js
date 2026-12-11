@@ -35,9 +35,9 @@ test('Assistant JS and CSS assets use the same cache-busted redesign version', (
 });
 
 test('service worker and page migration handshake use the same fresh cache version', () => {
-  assert.match(sw, /const BUILD = 'novaos-v41'/);
-  assert.match(sw, /const CACHE = 'novaos-v41'/);
-  assert.match(os, /const HITBOY_SW_BUILD = 'novaos-v41'/);
+  assert.match(sw, /const BUILD = 'novaos-v42'/);
+  assert.match(sw, /const CACHE = 'novaos-v42'/);
+  assert.match(os, /const HITBOY_SW_BUILD = 'novaos-v42'/);
 });
 
 test('Geometry Dash and experimental GTA V are listed in the Webports category', () => {

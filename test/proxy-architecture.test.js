@@ -45,7 +45,7 @@ test('Assistant redesign is loaded with a cache-busted URL and registered as an 
 
 
 test('service worker migration uses a version handshake and waits for control', () => {
-  assert.match(sw, /const BUILD = 'novaos-v41'/);
+  assert.match(sw, /const BUILD = 'novaos-v42'/);
   assert.match(sw, /hitboy:version/);
   assert.match(os, /hitboyWorkerVersion/);
   assert.ok(os.includes('novaos.sw-migration.'));
@@ -139,4 +139,14 @@ test('Vercel enables Fluid Compute for persistent Wisp WebSocket connections', (
   const config = JSON.parse(vercel);
   assert.equal(config.fluid, true);
   assert.equal(config.functions['api/wisp.js'].maxDuration, 300);
+});
+
+test('proxied pages suppress native right-click menus inside browser iframes', () => {
+  assert.match(sw, /addEventListener\("contextmenu",function\(e\)\{e\.preventDefault\(\);\},true\)/);
+});
+
+test('BareMux bridge joins the same default-named SharedWorker as the configured connection', () => {
+  assert.ok(browser.includes("new SharedWorker(BASE + 'baremux/worker.js')"));
+  assert.equal(browser.includes("new SharedWorker(BASE + 'baremux/worker.js', 'bare-mux-worker')"), false);
+  assert.match(browser, /Do not close reply here: the transferred MessagePort delivery is asynchronous/);
 });
