@@ -11,7 +11,9 @@
     "dos-bundles": "node scripts/dos-bundles.js",
     "games": "node scripts/build-game-manifest.mjs",
     "games:feed": "node scripts/games-feed.mjs",
-    "apps": "node scripts/build-apps-catalog.mjs"
+    "apps": "node scripts/build-apps-catalog.mjs",
+    "check": "node scripts/check-syntax.mjs",
+    "test": "node --test"
   },
   "dependencies": {
     "@mercuryworkshop/bare-mux": "^2.1.9",
