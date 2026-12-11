@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [index, browser, sw, ai, css, os] = await Promise.all([
+const [index, browser, sw, ai, css, os, vercel] = await Promise.all([
   readFile(new URL('../public/index.html', import.meta.url), 'utf8'),
   readFile(new URL('../public/js/browser.js', import.meta.url), 'utf8'),
   readFile(new URL('../public/sw.js', import.meta.url), 'utf8'),
   readFile(new URL('../public/js/ai.js', import.meta.url), 'utf8'),
   readFile(new URL('../public/css/os.css', import.meta.url), 'utf8'),
   readFile(new URL('../public/js/os.js', import.meta.url), 'utf8'),
+  readFile(new URL('../vercel.json', import.meta.url), 'utf8'),
 ]);
 
 test('HitBoy Proxy and Scramjet remain distinct active engines', () => {
@@ -131,4 +132,11 @@ test('proxy initialization configures transport only once even when startup call
 test('proxy status reports the selected engine and relay readiness without claiming a page fetch', () => {
   assert.match(os, /WebProxy\.engine\(\) === 'scramjet' \? 'Scramjet' : 'HitBoy Proxy'/);
   assert.match(os, /Wisp relay is reachable/);
+});
+
+
+test('Vercel enables Fluid Compute for persistent Wisp WebSocket connections', () => {
+  const config = JSON.parse(vercel);
+  assert.equal(config.fluid, true);
+  assert.equal(config.functions['api/wisp.js'].maxDuration, 300);
 });

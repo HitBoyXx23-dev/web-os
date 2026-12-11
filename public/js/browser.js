@@ -25,7 +25,7 @@ if ('serviceWorker' in navigator && typeof SharedWorker !== 'undefined') {
 
 const WebProxy = {
   _ready: null, _sj: null, _connection: null, _transportKey: null, _transportPending: null,
-  ENGINES: { hitboy: 'HitBoy Proxy', scramjet: 'Scramjet' },
+  ENGINES: { scramjet: 'Scramjet', hitboy: 'HitBoy Proxy' },
   TRANSPORTS: { hitboy: 'Automatic', libcurl: 'libcurl only', epoxy: 'Epoxy only' },
   engine() { return this.ENGINES[OS.cfg.engine] ? OS.cfg.engine : 'scramjet'; },
   // HitBoy and Scramjet are the only page engines. Legacy UV paths are not routed.
