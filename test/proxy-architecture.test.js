@@ -61,15 +61,15 @@ test('Assistant fills the native window body without nested page scrolling', () 
 
 test('service worker uses a direct BareMux port bridge instead of all-clients discovery', () => {
   assert.match(sw, /hitboy:request-baremux-port/);
-  assert.match(sw, /new BareMux\\.BareClient\\(port\\)/);
-  assert.match(sw, /Promise\\.any\\(requests\\)/);
+  assert.ok(sw.includes('new BareMux.BareClient(port)'));
+  assert.ok(sw.includes('Promise.any(requests)'));
   assert.equal(sw.includes('new BareMux.BareClient()'), false);
-  assert.match(browser, /new SharedWorker\\(BASE \\+ 'baremux\\/worker\\.js', 'bare-mux-worker'\\)/);
-  assert.match(browser, /reply\\.postMessage\\(\\{ port: bridge\\.port \\}, \\[bridge\\.port\\]\\)/);
+  assert.ok(browser.includes("new SharedWorker(BASE + 'baremux/worker.js', 'bare-mux-worker')"));
+  assert.ok(browser.includes('reply.postMessage({ port: bridge.port }, [bridge.port])'));
 });
 
 
 test('proxy startup requires a reachable Wisp relay and has a bounded transport timeout', () => {
-  assert.match(browser, /if \\(!await this\\.probe\\(url\\)\\) throw new Error/);
-  assert.match(browser, /BareMux did not finish initializing within 12 seconds/);
+  assert.ok(browser.includes("if (!await this.probe(url)) throw new Error"));
+  assert.ok(browser.includes('BareMux did not finish initializing within 12 seconds'));
 });
