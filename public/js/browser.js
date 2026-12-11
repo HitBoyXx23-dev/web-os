@@ -50,8 +50,9 @@ const WebProxy = {
   wispUrl() { return this._auto || this.ownWisp(); },
   relays() { return [this.ownWisp()]; },
   async pickRelay() {
-    await this.probe(this.ownWisp());
-    return this.ownWisp();
+    const url = this.ownWisp();
+    if (!await this.probe(url)) throw new Error('The Wisp relay is not reachable. Check the /api/wisp WebSocket endpoint and redeploy before using the proxy.');
+    return url;
   },
   // Resolves true if a WebSocket to url opens within ms.
   probe(url, ms = 3000) {
@@ -93,14 +94,28 @@ const WebProxy = {
     try { localStorage.removeItem('novaos.pxSites'); } catch (e) {}
   },
   async setTransport() {
-    this._auto = await this.pickRelay();
-    const conn = this._connection || (this._connection = new BareMux.BareMuxConnection(BASE + 'baremux/worker.js'));
-    // HitBoy Proxy transport: libcurl.js first, Epoxy automatically for sites that fail there (hitboy/transport.mjs).
-    if (this.transport() === 'hitboy') await conn.setTransport(BASE + 'hitboy/transport.mjs', [{ wisp: this.wispUrl() }]);
-    else if (this.transport() === 'libcurl') await conn.setTransport(BASE + 'libcurl/index.mjs', [{ websocket: this.wispUrl() }]);
-    else await conn.setTransport(BASE + 'epoxy/index.mjs', [{ wisp: this.wispUrl() }]);
-    const activeTransport = await conn.getTransport();
-    if (!activeTransport) throw new Error('BareMux did not confirm an active network transport.');
+    let timer;
+    try {
+      this._auto = await this.pickRelay();
+      const conn = this._connection || (this._connection = new BareMux.BareMuxConnection(BASE + 'baremux/worker.js'));
+      const setup = (async () => {
+        // HitBoy Proxy transport: libcurl.js first, Epoxy automatically for sites that fail there.
+        if (this.transport() === 'hitboy') await conn.setTransport(BASE + 'hitboy/transport.mjs', [{ wisp: this.wispUrl() }]);
+        else if (this.transport() === 'libcurl') await conn.setTransport(BASE + 'libcurl/index.mjs', [{ websocket: this.wispUrl() }]);
+        else await conn.setTransport(BASE + 'epoxy/index.mjs', [{ wisp: this.wispUrl() }]);
+        const activeTransport = await conn.getTransport();
+        if (!activeTransport) throw new Error('BareMux did not confirm an active network transport.');
+      })();
+      await Promise.race([setup, new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('BareMux did not finish initializing within 12 seconds. Check the SharedWorker script and browser support.')), 12000);
+      })]);
+    } catch (error) {
+      try { this._connection?.worker?.port?.close?.(); } catch (e) {}
+      this._connection = null;
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
   },
   encode(url, eng = this.engineFor(url)) {
     if (eng === 'scramjet') return this._sj.encodeUrl(url);
