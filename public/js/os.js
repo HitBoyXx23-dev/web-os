@@ -11,7 +11,7 @@ const WALLPAPERS = {
   Dune: 'linear-gradient(170deg,#e8dccb 0%,#d6c4ab 60%,#c2ab8d 100%)',
 };
 const ACCENTS = ['#3b82f6', '#6366f1', '#14b8a6', '#22c55e', '#f59e0b', '#ef4444', '#ec4899', '#71717a'];
-const DEFAULT_DOCK = ['browser', 'files', 'terminal', 'games', 'vm', 'run', 'store', 'settings'];
+const DEFAULT_DOCK = ['browser', 'files', 'terminal', 'games', 'vm', 'store', 'settings'];
 const FLYOUTS = ['#quick', '#calendar', '#ctx-menu', '#launcher', '#startmenu'];
 const fmtTime = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
