@@ -80,3 +80,9 @@ test('BareMux ports are ping-validated before constructing the service-worker cl
   assert.ok(sw.includes("event.data?.type === 'pong'"));
   assert.ok(sw.includes('await pingBareMuxPort(candidate)'));
 });
+
+
+test('Scramjet service-worker fetches reuse the validated direct BareMux client', () => {
+  assert.ok(sw.includes('scramjet.client = await hitboyClient()'));
+  assert.ok(sw.includes('Scramjet v1 bundles its own BareMux client'));
+});

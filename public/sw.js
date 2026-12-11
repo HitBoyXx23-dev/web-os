@@ -225,7 +225,12 @@ self.addEventListener('fetch', event => {
         catch (err) { return new Response('There was an error loading this page.', { status: 502, headers: { 'content-type': 'text/plain; charset=utf-8' } }); }
       }
       await scramjet.loadConfig();
-      if (scramjet.route(event)) return shield(event, await scramjet.fetch(event));
+      if (scramjet.route(event)) {
+        // Scramjet v1 bundles its own BareMux client, whose default service-worker
+        // discovery scans every open tab. Reuse the same validated direct port as HitBoy.
+        scramjet.client = await hitboyClient();
+        return shield(event, await scramjet.fetch(event));
+      }
       if (url.pathname.startsWith(BASE + 'api/')) return fetch(event.request);
       if (url.pathname.startsWith(ISOLATED) && url.pathname.includes('/image/')) return isolate(event.request, await fetch(event.request));
       if (proxyPath(url.pathname)) return new Response('There was an error loading this page.', { status: 502, headers: { 'content-type': 'text/plain; charset=utf-8' } });
