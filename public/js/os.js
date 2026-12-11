@@ -11,7 +11,7 @@ const WALLPAPERS = {
   Dune: 'linear-gradient(170deg,#e8dccb 0%,#d6c4ab 60%,#c2ab8d 100%)',
 };
 const ACCENTS = ['#3b82f6', '#6366f1', '#14b8a6', '#22c55e', '#f59e0b', '#ef4444', '#ec4899', '#71717a'];
-const DEFAULT_DOCK = ['assistant', 'browser', 'files', 'terminal', 'games', 'vm', 'run', 'store', 'settings'];
+const DEFAULT_DOCK = ['browser', 'files', 'terminal', 'games', 'vm', 'run', 'store', 'settings'];
 const FLYOUTS = ['#quick', '#calendar', '#ctx-menu', '#launcher', '#startmenu'];
 const fmtTime = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
@@ -51,7 +51,7 @@ const OS = {
     if (!fav) { fav = document.createElement('link'); fav.rel = 'icon'; document.head.appendChild(fav); }
     fav.href = c ? c.icon : 'data:image/svg+xml,' + encodeURIComponent($('#mark-tpl').innerHTML.trim().replace('<svg', `<svg xmlns="http://www.w3.org/2000/svg" style="color:${accent}"`).replace(/currentColor/g, accent));
   },
-  dock() { return [...new Set(['assistant', ...(this.cfg.dock || DEFAULT_DOCK)])].filter(id => ALL_APPS[id]); },
+  dock() { return [...new Set((this.cfg.dock || DEFAULT_DOCK).filter(id => id !== 'assistant'))].filter(id => ALL_APPS[id]); },
   // Installed App Store apps become regular apps (desktop icon, dock, launcher).
   syncApps() {
     for (const id of Object.keys(ALL_APPS)) if (id.startsWith('web:')) delete ALL_APPS[id];

@@ -9,8 +9,8 @@ importScripts('hitboy/engine.js');
 const { ScramjetServiceWorker } = $scramjetLoadWorker();
 const scramjet = new ScramjetServiceWorker();
 
-const BUILD = 'novaos-v42';
-const CACHE = 'novaos-v42';
+const BUILD = 'novaos-v43';
+const CACHE = 'novaos-v43';
 const CACHE_MAX_ENTRIES = 180;
 const BASE = new URL('./', self.location).pathname;
 // Small core needed to boot offline, including the HitBoy rewriter; everything else is cached the first time it's used.

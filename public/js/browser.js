@@ -97,6 +97,27 @@ const WebProxy = {
     for (const db of ['$scramjet', '__op']) await new Promise(res => { const r = indexedDB.deleteDatabase(db); r.onsuccess = r.onerror = r.onblocked = res; });
     try { localStorage.removeItem('novaos.pxSites'); } catch (e) {}
   },
+  pingBareMux(conn, timeout = 3000) {
+    const port = conn?.worker?.port;
+    if (!(port instanceof MessagePort)) return Promise.reject(new Error('BareMux did not expose its SharedWorker message port.'));
+    const channel = new MessageChannel();
+    return new Promise((resolve, reject) => {
+      const finish = error => {
+        clearTimeout(timer);
+        channel.port1.close();
+        try { channel.port2.close(); } catch (e) {}
+        error ? reject(error) : resolve(true);
+      };
+      const timer = setTimeout(() => finish(new Error('The BareMux SharedWorker did not answer its ping. Check that /baremux/worker.js is reachable and allowed to run.')), timeout);
+      channel.port1.onmessage = event => {
+        if (event.data?.type === 'pong') finish();
+        else finish(new Error('The BareMux SharedWorker returned an invalid ping response.'));
+      };
+      channel.port1.start();
+      try { port.postMessage({ message: { type: 'ping' }, port: channel.port2 }, [channel.port2]); }
+      catch (error) { finish(error); }
+    });
+  },
   setTransport() {
     const key = this.transport() + '|' + this.ownWisp();
     if (this._transportKey === key) return Promise.resolve();
@@ -106,6 +127,9 @@ const WebProxy = {
     try {
       this._auto = await this.pickRelay();
       const conn = this._connection || (this._connection = new BareMux.BareMuxConnection(BASE + 'baremux/worker.js'));
+      // Verify the worker itself before asking it to import a transport. This separates
+      // SharedWorker startup failures from slow or failed transport-module loading.
+      await this.pingBareMux(conn);
       const setup = (async () => {
         // HitBoy Proxy transport: libcurl.js first, Epoxy automatically for sites that fail there.
         if (this.transport() === 'hitboy') await conn.setTransport(BASE + 'hitboy/transport.mjs', [{ wisp: this.wispUrl() }]);
@@ -115,7 +139,7 @@ const WebProxy = {
         if (!activeTransport) throw new Error('BareMux did not confirm an active network transport.');
       })();
       await Promise.race([setup, new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error('BareMux did not finish initializing within 12 seconds. Check the SharedWorker script and browser support.')), 12000);
+        timer = setTimeout(() => reject(new Error('The BareMux worker responded, but transport setup did not finish. Check the transport module and its imports.')), 25000);
       })]);
       this._transportKey = key;
     } catch (error) {

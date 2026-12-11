@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [index, browser, sw, ai, css, os, vercel] = await Promise.all([
+const [index, browser, sw, ai, css, os, vercel, shells] = await Promise.all([
   readFile(new URL('../public/index.html', import.meta.url), 'utf8'),
   readFile(new URL('../public/js/browser.js', import.meta.url), 'utf8'),
   readFile(new URL('../public/sw.js', import.meta.url), 'utf8'),
@@ -10,6 +10,7 @@ const [index, browser, sw, ai, css, os, vercel] = await Promise.all([
   readFile(new URL('../public/css/os.css', import.meta.url), 'utf8'),
   readFile(new URL('../public/js/os.js', import.meta.url), 'utf8'),
   readFile(new URL('../vercel.json', import.meta.url), 'utf8'),
+  readFile(new URL('../public/js/shells.js', import.meta.url), 'utf8'),
 ]);
 
 test('HitBoy Proxy and Scramjet remain distinct active engines', () => {
@@ -40,7 +41,9 @@ test('Assistant redesign is loaded with a cache-busted URL and registered as an 
   assert.match(index, /css\/os\.css\?v=assistant-redesign-5/);
   assert.match(ai, /APPS\.assistant = ALL_APPS\.assistant/);
   assert.match(css, /\.ai-shell/);
-  assert.match(os, /const DEFAULT_DOCK = \['assistant'/);
+  assert.match(os, /const DEFAULT_DOCK = \['browser', 'files', 'terminal', 'games', 'vm', 'run', 'store', 'settings'\]/);
+  assert.match(os, /id !== 'assistant'/);
+  assert.match(shells, /k !== 'assistant'/);
 });
 
 
@@ -153,4 +156,12 @@ test('BareMux bridge joins the exact SharedWorker instance used by BareMux v2', 
 
 test('browser iframe installs a parent-side right-click guard after load', () => {
   assert.match(browser, /f\.contentDocument\?\.addEventListener\('contextmenu', e => e\.preventDefault\(\), true\)/);
+});
+
+test('BareMux worker ping is checked separately before transport initialization', () => {
+  assert.ok(browser.includes('pingBareMux(conn, timeout = 3000)'));
+  assert.ok(browser.includes('await this.pingBareMux(conn)'));
+  assert.ok(browser.includes('The BareMux worker responded, but transport setup did not finish'));
+  assert.ok(index.includes('js/browser.js?v=proxy-bridge-3'));
+  assert.ok(sw.includes("const BUILD = 'novaos-v43'"));
 });

@@ -111,7 +111,7 @@ const Shell = {
     el.classList.toggle('hidden', !kind); if (!kind) return;
     el.dataset.kind = kind;
     const pinned = OS.dock(), running = [];
-    for (const w of WM.byZ().reverse()) { const k = w.appId || w.id; if (!pinned.includes(k) && !running.includes(k)) running.push(k); }
+    for (const w of WM.byZ().reverse()) { const k = w.appId || w.id; if (k !== 'assistant' && !pinned.includes(k) && !running.includes(k)) running.push(k); }
     const item = k => {
       const wins = OS.groupWins(k), w = wins[0], app = ALL_APPS[k], icon = app ? app.icon : w.icon, label = app ? app.name : w.title;
       const focused = wins.some(x => x.el.classList.contains('focused') && !x.el.classList.contains('min'));
