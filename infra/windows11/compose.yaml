@@ -7,6 +7,10 @@ services:
       RAM_SIZE: "6G"
       CPU_CORES: "4"
       DISK_SIZE: "96G"
+      BOOT_MODE: "windows_secure"
+      AUDIO: "Y"
+      WIDTH: "1600"
+      HEIGHT: "900"
       USERNAME: ${WINDOWS_USERNAME:-HitBoy}
       PASSWORD: ${WINDOWS_PASSWORD:?Set WINDOWS_PASSWORD in .env}
       WEB: "Y"

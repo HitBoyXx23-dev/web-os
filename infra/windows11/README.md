@@ -31,8 +31,11 @@ docker compose up -d
 docker compose logs -f windows11
 ```
 
-Set a unique strong `WINDOWS_PASSWORD` in `.env`. The VM disk and state are
-stored in `./windows-storage`; the shared folder is `./shared`.
+Set a unique strong `WINDOWS_PASSWORD` in `.env`. The preflight script rejects
+the untouched example password. The VM disk and state are
+stored in `./windows-storage`; the shared folder is `./shared`. The compose
+configuration selects the upstream `windows_secure` boot mode for the Windows
+11 secure-boot/TPM setup path and enables browser audio.
 
 The first boot downloads the Windows installer and performs automatic setup.
 This can take a while. Check logs before assuming the VM has frozen.
