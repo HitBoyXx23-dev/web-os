@@ -67,3 +67,9 @@ test('service worker uses a direct BareMux port bridge instead of all-clients di
   assert.match(browser, /new SharedWorker\\(BASE \\+ 'baremux\\/worker\\.js', 'bare-mux-worker'\\)/);
   assert.match(browser, /reply\\.postMessage\\(\\{ port: bridge\\.port \\}, \\[bridge\\.port\\]\\)/);
 });
+
+
+test('proxy startup requires a reachable Wisp relay and has a bounded transport timeout', () => {
+  assert.match(browser, /if \\(!await this\\.probe\\(url\\)\\) throw new Error/);
+  assert.match(browser, /BareMux did not finish initializing within 12 seconds/);
+});
