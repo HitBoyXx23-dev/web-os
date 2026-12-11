@@ -9,8 +9,8 @@ importScripts('hitboy/engine.js');
 const { ScramjetServiceWorker } = $scramjetLoadWorker();
 const scramjet = new ScramjetServiceWorker();
 
-const BUILD = 'novaos-v36';
-const CACHE = 'novaos-v36';
+const BUILD = 'novaos-v37';
+const CACHE = 'novaos-v37';
 const BASE = new URL('./', self.location).pathname;
 // Small core needed to boot offline, including the HitBoy rewriter; everything else is cached the first time it's used.
 const SHELL = ['', 'index.html', 'css/os.css', 'css/shells.css', 'manifest.webmanifest',
@@ -108,7 +108,10 @@ function pingBareMuxPort(port, timeout = 1500) {
       clearTimeout(timer);
       channel.port1.close();
       if (event.data?.type === 'pong') resolve(true);
-      else reject(new Error('BareMux SharedWorker returned an invalid ping response.'));
+      else {
+        try { port.close(); } catch (e) {}
+        reject(new Error('BareMux SharedWorker returned an invalid ping response.'));
+      }
     };
     channel.port1.start();
     try { port.postMessage({ message: { type: 'ping' }, port: channel.port2 }, [channel.port2]); }
@@ -151,10 +154,16 @@ async function hitboyClient() {
       }
     }));
     let port;
+    let selectedPort = null;
     try {
       port = await Promise.any(requests.map(async request => {
         const candidate = await request;
         await pingBareMuxPort(candidate);
+        if (selectedPort) {
+          try { candidate.close(); } catch (e) {}
+          throw new Error('Another tab already supplied a healthy BareMux port.');
+        }
+        selectedPort = candidate;
         return candidate;
       }));
     } catch (error) {

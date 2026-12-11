@@ -28,7 +28,7 @@
 
 
 ## Worker migration and Assistant window sizing (2026-12-11)
-- The root service worker identifies itself as `novaos-v34` through a MessageChannel version handshake.
+- The root service worker originally identified itself as `novaos-v34` through a MessageChannel version handshake.
 - Startup unregisters legacy UV-scoped service workers and replaces a root worker that does not answer the current version handshake, then reloads once to discard the old controller.
 - Proxy startup now waits up to 10 seconds for the new root service worker to control the page before setting up BareMux. It verifies that BareMux reports an active transport.
 - The Assistant window body is a flex container with hidden overflow so the redesigned sidebar, chat log, and composer receive the full app viewport rather than relying on an overflowing auto-height body.
@@ -40,10 +40,12 @@
 - On demand, the service worker asks open Web-OS pages for a dedicated MessagePort connected to the named `bare-mux-worker` SharedWorker. The first valid response is wrapped with `new BareMux.BareClient(port)`.
 - A dead service-worker instance can recreate the bridge on the next proxied request. Stale tabs time out independently and do not block a healthy page from responding.
 
-- The direct-port bridge ships as service-worker build `novaos-v35`, forcing clients already on the earlier v34 worker to replace it and reload. The activation cleanup now preserves the separate `hitboy-settings` cache instead of deleting saved proxy preferences.
+- The direct-port bridge originally shipped as service-worker build `novaos-v35`, forcing clients already on the earlier v34 worker to replace it and reload. The activation cleanup now preserves the separate `hitboy-settings` cache instead of deleting saved proxy preferences.
 
 - Before creating a service-worker-side `BareClient`, the direct port is ping-validated with a bounded MessageChannel handshake. Nonresponsive ports are discarded and another active page can supply a fresh one.
 
 - Scramjet v1 also bundles a separate BareMux client internally. Its service-worker fetch path now receives the same validated direct-port `BareClient` as HitBoy Proxy, avoiding a second independent all-tabs discovery loop inside `scramjet.all.js`.
 
 - The Scramjet direct-client integration is shipped in service-worker build `novaos-v36`, forcing clients on v35 to replace the worker and reload.
+
+- The v37 bridge closes invalid SharedWorker ports and any healthy candidate that loses the race to the first responsive tab, preventing unused connections from accumulating when multiple Web-OS tabs are open.

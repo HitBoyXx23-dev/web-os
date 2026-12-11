@@ -44,7 +44,7 @@ test('Assistant redesign is loaded with a cache-busted URL and registered as an 
 
 
 test('service worker migration uses a version handshake and waits for control', () => {
-  assert.match(sw, /const BUILD = 'novaos-v36'/);
+  assert.match(sw, /const BUILD = 'novaos-v37'/);
   assert.match(sw, /hitboy:version/);
   assert.match(os, /hitboyWorkerVersion/);
   assert.ok(os.includes('novaos.sw-migration.'));
@@ -85,4 +85,12 @@ test('BareMux ports are ping-validated before constructing the service-worker cl
 test('Scramjet service-worker fetches reuse the validated direct BareMux client', () => {
   assert.ok(sw.includes('scramjet.client = await hitboyClient()'));
   assert.ok(sw.includes('Scramjet v1 bundles its own BareMux client'));
+});
+
+
+test('BareMux bridge closes invalid and losing candidate ports', () => {
+  assert.ok(sw.includes('try { port.close(); } catch (e) {}'));
+  assert.ok(sw.includes('let selectedPort = null'));
+  assert.ok(sw.includes('if (selectedPort)'));
+  assert.ok(sw.includes('candidate.close()'));
 });
