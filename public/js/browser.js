@@ -65,7 +65,10 @@ const WebProxy = {
   ready() {
     if (!this.supported()) return Promise.reject(new Error(location.protocol === 'file:'
       ? 'The proxy needs HitBoy Web-OS to be served over http(s), not opened as a file.'
-      : 'This browser does not support service workers.'));
+      : !('serviceWorker' in navigator) ? 'This browser does not support service workers.'
+      : typeof SharedWorker === 'undefined' ? 'This browser does not support SharedWorker, which the BareMux network bridge requires.'
+      : typeof WebSocket === 'undefined' ? 'This browser does not support WebSockets, which the Wisp relay requires.'
+      : 'The proxy components did not load. Refresh Web-OS and try again.'));
     return this._ready ||= (async () => {
       const { ScramjetController } = $scramjetLoadController();
       this._sj = new ScramjetController({
