@@ -325,5 +325,5 @@ if (!OS.cfg.hitboySites) OS.set({ installed: [...new Set([...(OS.cfg.installed |
 OS.syncApps(); OS.initDesktop();
 FS.ready.then(() => Boot.start());
 // Register the service worker right away so HitBoy Web-OS works offline and can be installed as an app.
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register(BASE + 'sw.js', { scope: BASE }).catch(() => {});
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register(BASE + 'sw.js', { scope: BASE, updateViaCache: 'none' }).then(reg => reg.update()).catch(() => {});
 OS.updateProxyDot();
