@@ -267,11 +267,11 @@ function BrowserApp(body, win, opts = {}) {
   // Background pages are allowed a short grace period, then their iframe is
   // destroyed to release WebGL/canvas/GPU resources. The URL is kept and the
   // page is reloaded when selected again. Media and Web Animations pause at once.
-  const suspendTab = t => {
-    if (!t || t === cur) return;
+  const suspendTab = (t, force = false) => {
+    if (!t || (t === cur && !force)) return;
     clearTimeout(t.suspendTimer);
     t.suspendTimer = setTimeout(() => {
-      if (t === cur || !tabs.includes(t)) return;
+      if ((t === cur && !force) || !tabs.includes(t)) return;
       t.ytCtl?.abort(); t.ytCtl = null;
       try {
         const frame = t.frame;
@@ -290,6 +290,9 @@ function BrowserApp(body, win, opts = {}) {
         t.suspended = true;
         renderTabs();
       } else if (t.url && t.el.querySelector('.ytplay')) {
+        t.el.querySelectorAll('video,audio').forEach(media => {
+          try { media.pause(); media.removeAttribute('src'); media.load(); } catch (e) {}
+        });
         t.el.innerHTML = '<div class="notice"><p class="muted">Tab paused to save system resources. Select this tab to resume.</p></div>';
         t.suspended = true;
       }
@@ -307,6 +310,13 @@ function BrowserApp(body, win, opts = {}) {
     } catch (e) {}
     t.el.querySelectorAll('video,audio').forEach(media => { try { media.pause(); } catch (e) {} });
   };
+  const resumeTab = t => {
+    if (!t || !t.suspended || !t.url || !tabs.includes(t)) return;
+    const url = t.url;
+    const force = t.pageWanted ? 'page' : t.direct ? 'direct' : t.engine;
+    t.suspended = false;
+    navigate(t, url, true, force);
+  };
   const select = t => {
     const previous = cur;
     if (previous && previous !== t) {
@@ -319,10 +329,7 @@ function BrowserApp(body, win, opts = {}) {
     u.value = t.url || '';
     renderTabs(); renderBookmarks(); renderPx(); renderOmniSite(); applyZoom(t);
     if (t.suspended && t.url) {
-      const url = t.url;
-      const force = t.pageWanted ? 'page' : t.direct ? 'direct' : t.engine;
-      t.suspended = false;
-      navigate(t, url, true, force);
+      resumeTab(t);
     } else if (t.pausedAnimations?.length) {
       t.pausedAnimations.forEach(a => { try { a.play(); } catch (e) {} });
       t.pausedAnimations = [];
@@ -644,7 +651,15 @@ function BrowserApp(body, win, opts = {}) {
     else if (e.ctrlKey && e.key === '-') { e.preventDefault(); bumpZoom(-1); }
   });
   win.el.addEventListener('mousedown', () => body.focus({ preventScroll: true }));
+  win.onMinimize = () => { if (cur) { pauseTabWork(cur); suspendTab(cur, true); } };
+  win.onRestore = () => { if (cur?.suspended) resumeTab(cur); };
+  const onDocumentVisibility = () => {
+    if (document.hidden) { if (cur) { pauseTabWork(cur); suspendTab(cur, true); } }
+    else if (cur?.suspended) resumeTab(cur);
+  };
+  document.addEventListener('visibilitychange', onDocumentVisibility);
   win.cleanup.push(() => {
+    document.removeEventListener('visibilitychange', onDocumentVisibility);
     for (const t of tabs) {
       clearTimeout(t.suspendTimer);
       t.ytCtl?.abort();

@@ -91,7 +91,9 @@ const WM = {
   focus(id) {
     for (const w of this.wins.values()) w.el.classList.remove('focused');
     const w = this.wins.get(id); if (!w) return;
+    const wasMinimized = w.el.classList.contains('min');
     w.el.classList.remove('min');
+    if (wasMinimized) w.onRestore?.();
     w.el.style.zIndex = ++this.z; w.el.classList.add('focused');
     this.onChange();
   },
@@ -99,7 +101,7 @@ const WM = {
   byZ() { return [...this.wins.values()].sort((a, b) => b.el.style.zIndex - a.el.style.zIndex); },
   // Focus the window at the back of the stack (Alt+`).
   cycle() { const list = this.byZ(); if (list.length > 1) this.focus(list[list.length - 1].id); },
-  minimize(id) { const w = this.wins.get(id); w.el.classList.add('min'); w.el.classList.remove('focused'); this.onChange(); },
+  minimize(id) { const w = this.wins.get(id); if (!w) return; w.el.classList.add('min'); w.el.classList.remove('focused'); w.onMinimize?.(); this.onChange(); },
   close(id) {
     const w = this.wins.get(id); if (!w) return;
     this.wins.delete(id);
