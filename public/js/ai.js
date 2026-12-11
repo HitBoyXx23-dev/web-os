@@ -76,7 +76,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     </aside>
     <section class="ai-main">
       <header class="ai-head"><div class="ai-head-title"><b>Assistant</b><span class="ai-who small muted"></span></div><span class="grow"></span>
-        <button class="ai-model-trigger" data-a="settings" title="Choose a model">${glyph('sliders', 14)}<span>Model</span></button>
+        <button class="ai-model-trigger" data-a="settings" title="Choose a model">${glyph('settings', 14)}<span>Model</span></button>
         <button class="ghost small ai-new-mobile" data-a="new" title="New chat">${glyph('plus', 15)}</button>
       </header>
       <div class="ai-settings hidden"></div><div class="ai-log"></div>
@@ -85,7 +85,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
           <button type="button" class="icon-btn" data-a="file" title="Attach an image">${glyph('image')}</button>
           <input class="ai-file" type="file" accept="image/*" multiple hidden>
           <textarea rows="1" placeholder="Message Assistant…"></textarea>
-          <button class="primary ai-send-button" data-a="send" title="Send message">${glyph('arrow-up', 16)}</button>
+          <button class="primary ai-send-button" data-a="send" title="Send message">${glyph('up', 16)}</button>
         </div><div class="ai-compose-hint">Enter to send · Shift + Enter for a new line</div></div>
       </form>
     </section>
@@ -174,8 +174,8 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     mediaUrls.splice(0).forEach(u => URL.revokeObjectURL(u));
     const c = cfg();
     const ideas = c.provider === 'image' ? GEN_IMAGE_IDEAS : c.provider === 'video' ? GEN_VIDEO_IDEAS : ['Explain how a web proxy works', 'Write a Python script that renames files', 'Give me 5 co-op game ideas', 'Help me study for a biology test'];
-    log.innerHTML = msgs.length ? msgs.map((m, i) => `<div class="ai-msg ${m.role}"><div class="ai-msg-content">${m.role === 'user' ? esc(m.content).replace(/\n/g, '<br>') + shotsHtml(m) : aiMd(m.content) + mediaHtml(m)}</div>${m.role === 'assistant' && m.content && m.content !== '…' ? `<div class="ai-msg-actions"><button type="button" data-copy-msg="${i}" title="Copy response">${glyph('copy', 13)}<span>Copy</span></button></div>` : ''}</div>`).join('')
-      : `<div class="ai-empty">${tile({ mono: 'AI', bg: '#7c3aed' }, 56)}<h3>How can I help?</h3><p class="muted">Chat on this device or on this site, or switch to Claude, Image, or Video in <b>Model</b>. Attach a picture with the button below. Pictures save to Pictures and clips save to Videos.</p>
+    log.innerHTML = msgs.length ? msgs.map((m, i) => `<div class="ai-msg ${m.role}"><div class="ai-msg-content">${m.role === 'user' ? esc(m.content).replace(/\n/g, '<br>') + shotsHtml(m) : aiMd(m.content) + mediaHtml(m)}</div>${m.role === 'assistant' && m.content && m.content !== '…' ? `<div class="ai-msg-actions"><button type="button" data-copy-msg="${i}" title="Copy response">${glyph('file', 13)}<span>Copy</span></button></div>` : ''}</div>`).join('')
+      : `<div class="ai-empty">${tile({ mono: 'AI', bg: '#7c3aed' }, 56)}<h3>How can I help?</h3><p class="muted">Ask questions, write code, explore ideas, or create images. Choose a model from the top-right menu, or start a fresh conversation from the sidebar.</p>
         <div class="ai-ideas">${ideas.map(t => `<button data-idea="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
     renderChatList();
     log.scrollTop = 1e9;
@@ -360,6 +360,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
   body.onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'new') {
+      save();
       requestId++;
       abort?.(); abort = null; setBusy(false);
       pending.splice(0).forEach(p => URL.revokeObjectURL(p.url));
@@ -368,6 +369,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     if (a === 'settings-close') $a('.ai-settings').classList.add('hidden');
     const chatItem = e.target.closest('[data-chat]');
     if (chatItem && chatItem.dataset.chat !== activeChatId) {
+      save();
       requestId++; abort?.(); abort = null; setBusy(false);
       const selected = chats.find(c => c.id === chatItem.dataset.chat);
       if (selected) {
@@ -399,6 +401,16 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     if (e.target.classList.contains('ai-motion')) localStorage.setItem('novaos.aiMotion', e.target.value);
     if (e.target.classList.contains('ai-key')) { localStorage.setItem('novaos.aiKey', e.target.value.trim()); }
   };
+  const onAssistantKey = e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      save();
+      requestId++; abort?.(); abort = null; setBusy(false);
+      newConversation();
+      ta.focus();
+    }
+  };
+  body.addEventListener('keydown', onAssistantKey);
   $a('.ai-file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
   $a('.ai-send').ondragover = e => e.preventDefault();
   $a('.ai-send').ondrop = e => { e.preventDefault(); addFiles([...e.dataTransfer.files]); };
@@ -406,6 +418,6 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
   ta.onpaste = e => { const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/')); if (files.length) { e.preventDefault(); addFiles(files); } };
   ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $a('.ai-send').requestSubmit(); } };
   ta.oninput = () => { ta.style.height = ''; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; };
-  win.cleanup.push(() => { abort?.(); engine?.unload?.(); });
+  win.cleanup.push(() => { body.removeEventListener('keydown', onAssistantKey); abort?.(); engine?.unload?.(); mediaUrls.splice(0).forEach(u => URL.revokeObjectURL(u)); });
   who(); draw(); setTimeout(() => ta.focus());
 } };
