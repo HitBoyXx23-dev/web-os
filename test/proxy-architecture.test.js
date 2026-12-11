@@ -41,7 +41,7 @@ test('Assistant redesign is loaded with a cache-busted URL and registered as an 
   assert.match(index, /css\/os\.css\?v=assistant-redesign-5/);
   assert.match(ai, /APPS\.assistant = ALL_APPS\.assistant/);
   assert.match(css, /\.ai-shell/);
-  assert.match(os, /const DEFAULT_DOCK = \['browser', 'files', 'terminal', 'games', 'vm', 'run', 'store', 'settings'\]/);
+  assert.match(os, /const DEFAULT_DOCK = \['browser', 'files', 'terminal', 'games', 'vm', 'store', 'settings'\]/);
   assert.match(os, /id !== 'assistant'/);
   assert.match(shells, /k !== 'assistant'/);
 });
