@@ -316,6 +316,7 @@ const APPS = {
   settings: { name: 'Settings', icon: realIcon('org.gnome.Settings'), cat: 'System', w: 760, h: 540, run(body, win, page = 'desktop') {
     const pages = { desktop: ['grid', 'Desktop'], appearance: ['paint', 'Appearance'], users: ['user', 'Users'], proxy: ['shield', 'Proxy'], privacy: ['lock', 'Privacy'], system: ['settings', 'System'] };
     const row = (l, s, ctl) => `<div class="set-row"><div class="l"><span>${l}</span>${s ? `<small>${s}</small>` : ''}</div>${ctl}</div>`;
+    const toggleRow = (key, label, description, checked) => `<label class="set-row set-toggle"><div class="l"><span>${label}</span>${description ? `<small>${description}</small>` : ''}</div><input type="checkbox" class="switch" data-toggle="${key}" ${checked ? 'checked' : ''}></label>`;
     const draw = () => {
       const c = OS.cfg; let html = '';
       if (page === 'desktop') {
@@ -328,8 +329,8 @@ const APPS = {
         <h3>Customize${cur.id === 'custom' ? '' : ' <span class="muted small">(changing anything here makes a hybrid of your current style)</span>'}</h3>
         ${sel('top', 'Top panel')}${sel('bottom', 'Taskbar / dock')}${sel('launcher', 'App launcher')}${sel('chrome', 'Window buttons')}
         ${row('Window corners', '', `<input type="range" min="0" max="18" value="${OS.cfg.radius ?? parseInt(getComputedStyle(document.documentElement).getPropertyValue('--win-radius'))}" data-radius style="width:160px">`)}
-        ${row('Transparency and blur', '', `<input type="checkbox" class="switch" data-toggle="transparency" ${OS.cfg.transparency === false ? '' : 'checked'}>`)}
-        ${row('Desktop icons', '', `<input type="checkbox" class="switch" data-toggle="desktopIcons" ${OS.cfg.desktopIcons === false ? '' : 'checked'}>`)}`;
+        ${toggleRow('transparency', 'Transparency and blur', 'Use translucent panels and window backgrounds', OS.cfg.transparency !== false)}
+        ${toggleRow('desktopIcons', 'Desktop icons', 'Show shortcuts on the desktop', OS.cfg.desktopIcons !== false)}`;
       }
       if (page === 'appearance') html = `<h3>Appearance</h3>
         ${row('Theme', 'Applies to windows, menus and the taskbar', `<div class="seg">${['dark', 'light'].map(t => `<button data-theme="${t}" class="${(c.theme || 'dark') === t ? 'on' : ''}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>`)}
@@ -339,7 +340,7 @@ const APPS = {
       if (page === 'proxy') html = `<h3>HitBoy Proxy</h3>
         ${row('Page engine', 'HitBoy Proxy is this site\'s own rewriter: it loads the page over Wisp and rewrites it here. Scramjet is a separate engine that rewrites scripts. They are not the same engine.', `<div class="seg">${Object.entries(WebProxy.ENGINES).map(([k, n]) => `<button data-engine="${k}" class="${WebProxy.engine() === k ? 'on' : ''}">${n}</button>`).join('')}</div>`)}
         ${row('Connection', 'Encrypted end to end. Automatic uses libcurl.js and switches a site to Epoxy if its connection fails there (for example "SSL connect error"). None turns the proxy off: sites load directly.', `<div class="seg">${[...Object.entries(WebProxy.TRANSPORTS), ['none', 'None']].map(([k, n]) => `<button data-transport="${k}" class="${(c.proxy === false ? 'none' : WebProxy.transport()) === k ? 'on' : ''}">${n}</button>`).join('')}</div>`)}
-        ${row('Block ads and trackers', 'Faster, lighter pages: blocks well-known ad networks and analytics on proxied sites', `<input type="checkbox" class="switch" data-toggle="adblock" ${c.adblock === false ? '' : 'checked'}>`)}
+        ${toggleRow('adblock', 'Block ads and trackers', 'Faster, lighter pages: blocks well-known ad networks and analytics on proxied sites', c.adblock !== false)}
         ${row('Search engine', 'Used when you type words into the address bar', `<select class="se">${Object.entries(SEARCH_ENGINES).map(([k, [n]]) => `<option value="${k}" ${(c.search || 'duckduckgo') === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`)}
         ${row('Proxy cookies and site data', 'Signs you out of proxied sites. Fixes sites stuck in a login or "checking your browser" loop.', `<button class="danger pxclear">Clear…</button>`)}
         ${row('Server', 'The proxy, virtual machines, live chat and multiplayer use this site automatically.', `<span class="small">${esc(location.host)}</span>`)}
@@ -377,13 +378,14 @@ const APPS = {
       if (d.engine) OS.set({ engine: d.engine });
       if (d.transport === 'none') OS.set({ proxy: false });
       else if (d.transport) { OS.set({ transport: d.transport, proxy: true }); try { await WebProxy.ready(); await WebProxy.setTransport(); } catch (err) { OS.toast(err.message); } }
-      if (d.fast) OS.set({ fastBoot: d.fast === 'skip' });
+      if (d.fast) OS.set({ fastBoot: d.fast === 'skip', bootMenuConfigured: true });
       if (b.classList.contains('rsetup')) return Setup.start({ rerun: true });
       if (d.rmuser && confirm('Remove this user? Their files stay on this computer.')) Users.remove(d.rmuser);
       if (b.classList.contains('setpw')) {
         const a = body.querySelector('.np').value, b2 = body.querySelector('.np2').value;
         if (a !== b2) return OS.toast("Passwords don't match.");
-        await Users.setPassword(OS.user, a); OS.account = Users.get(OS.user); OS.toast(a ? 'Password changed' : 'Password removed');
+        try { await Users.setPassword(OS.user, a); OS.account = Users.get(OS.user); OS.toast(a ? 'Password changed' : 'Password removed'); }
+        catch (err) { OS.toast(err.message || 'Password could not be saved.'); }
       }
       if (b.classList.contains('ib')) { const u = body.querySelector('.iu').value.trim(); if (u) OS.set({ wall: `url("${u.replace(/["\\]/g, '')}") center/cover` }); }
       if (b.classList.contains('pxclear')) { if (!confirm('Clear cookies and saved data for all sites you opened through the proxy?')) return; await WebProxy.clearData(); if (confirm('Done. Reload HitBoy Web-OS now to finish?')) location.reload(); return; }

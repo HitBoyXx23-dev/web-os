@@ -240,7 +240,9 @@ label.field { display: flex; flex-direction: column; gap: 6px; color: var(--text
 .cal .dow { color: var(--text-3); font-size: 11px; }
 .cal .today { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
 .cal .dim { color: var(--text-3); }
-.switch { appearance: none; width: 36px; height: 20px; border-radius: 10px; background: var(--surface-3); border: 1px solid var(--line-2); position: relative; padding: 0; transition: background .15s; }
+.set-toggle { cursor: pointer; user-select: none; }
+.set-toggle .switch { flex: none; cursor: pointer; }
+.switch { appearance: none; cursor: pointer; width: 36px; height: 20px; border-radius: 10px; background: var(--surface-3); border: 1px solid var(--line-2); position: relative; padding: 0; transition: background .15s; }
 .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s var(--ease); box-shadow: 0 1px 2px rgba(0, 0, 0, .3); }
 .switch:checked { background: var(--accent); border-color: transparent; }
 .switch:checked::after { transform: translateX(16px); }

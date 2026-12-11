@@ -3,26 +3,41 @@
 const Users = {
   KEY: 'novaos.users',
   list() {
-    try { const l = JSON.parse(localStorage.getItem(this.KEY)); if (Array.isArray(l)) return l; } catch (e) {}
+    try {
+      const stored = JSON.parse(localStorage.getItem(this.KEY));
+      if (Array.isArray(stored) && stored.length) return stored.filter(u => u && typeof u.user === 'string' && typeof u.name === 'string');
+    } catch (e) {}
     const legacy = localStorage.getItem('novaos.user'); // single-user name from older versions
     return legacy ? [{ name: legacy.replace(/_/g, ' '), user: this.slug(legacy), hash: null, color: AVATAR_COLORS[0] }] : [];
   },
-  save(l) { try { localStorage.setItem(this.KEY, JSON.stringify(l)); } catch (e) {} },
+  save(l) {
+    const value = JSON.stringify(l);
+    localStorage.setItem(this.KEY, value);
+    const saved = JSON.parse(localStorage.getItem(this.KEY) || 'null');
+    if (!Array.isArray(saved) || saved.length !== l.length) throw new Error('The account could not be saved in this browser. Check available site storage and try again.');
+  },
   get(user) { return this.list().find(u => u.user === user); },
   slug(n) { return n.trim().toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 24) || 'user'; },
+  validUsername(user) { return typeof user === 'string' && /^[a-z0-9][a-z0-9._-]{1,23}$/i.test(user); },
   async hash(pw, user) {
     const data = new TextEncoder().encode('novaos:' + user + ':' + pw);
     if (crypto.subtle) return [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].map(b => b.toString(16).padStart(2, '0')).join('');
     let h = 2166136261; for (const b of data) { h ^= b; h = Math.imul(h, 16777619); } return 'f' + (h >>> 0).toString(16); // insecure contexts (file://)
   },
-  async create(name, pw) {
-    const l = this.list(); let user = this.slug(name), n = 2;
-    while (l.some(u => u.user === user)) user = this.slug(name) + n++;
-    const u = { name: name.trim(), user, hash: pw ? await this.hash(pw, user) : null, color: AVATAR_COLORS[l.length % AVATAR_COLORS.length] };
-    l.push(u); this.save(l); return u;
+  async create(name, pw, requestedUser) {
+    const displayName = String(name || '').trim();
+    if (!displayName) throw new Error('Enter your name.');
+    const user = String(requestedUser || this.slug(displayName)).trim().toLowerCase();
+    if (!this.validUsername(user)) throw new Error('Username must be 2–24 characters: letters, numbers, dots, underscores or hyphens.');
+    const l = this.list();
+    if (l.some(u => u.user.toLowerCase() === user)) throw new Error('That username is already taken. Choose another one.');
+    const u = { name: displayName, user, hash: pw ? await this.hash(pw, user) : null, color: AVATAR_COLORS[l.length % AVATAR_COLORS.length] };
+    l.push(u); this.save(l);
+    if (!this.get(user)) throw new Error('The account was not persisted. Please try again.');
+    return u;
   },
   async check(u, pw) { return !u.hash || u.hash === await this.hash(pw, u.user); },
-  async setPassword(user, pw) { const l = this.list(), u = l.find(x => x.user === user); u.hash = pw ? await this.hash(pw, user) : null; this.save(l); },
+  async setPassword(user, pw) { const l = this.list(), u = l.find(x => x.user === user); if (!u) throw new Error('Account not found.'); u.hash = pw ? await this.hash(pw, user) : null; this.save(l); },
   remove(user) { this.save(this.list().filter(u => u.user !== user)); },
 };
 const AVATAR_COLORS = ['#3b82f6', '#8b5cf6', '#14b8a6', '#f59e0b', '#ef4444', '#ec4899', '#22c55e', '#64748b'];
@@ -123,22 +138,25 @@ const Greeter = {
     $('#g-main').innerHTML = `<form class="g-card g-setup" id="g-setup">
       <div class="g-setup-head">${first ? '<h2>Welcome to HitBoy Web-OS</h2><p>Create your account to get started.</p>' : '<h2>Add account</h2><p>Each account gets its own sign-in.</p>'}</div>
       <label class="field">Full name<input id="s-name" required maxlength="32" autocomplete="name" spellcheck="false"></label>
-      <label class="field">Username<input id="s-user" disabled></label>
+      <label class="field">Username<input id="s-user" required minlength="2" maxlength="24" pattern="[a-zA-Z0-9._-]{2,24}" autocomplete="username" spellcheck="false"></label>
       <label class="field"><span>Password <span class="muted">(optional)</span></span><input id="s-pw" type="password" autocomplete="new-password"></label>
       <label class="field s-pw2 hidden">Confirm password<input id="s-pw2" type="password" autocomplete="new-password"></label>
       <div class="g-msg" id="g-msg"></div>
       <div class="row" style="justify-content:flex-end">${first ? '' : '<button type="button" class="ghost" id="s-cancel">Cancel</button>'}<button class="primary" type="submit">${first ? 'Get started' : 'Add account'}</button></div>
     </form>`;
-    const n = $('#s-name'), p = $('#s-pw'), p2 = $('#s-pw2');
-    n.oninput = () => $('#s-user').value = Users.slug(n.value || '');
+    const n = $('#s-name'), un = $('#s-user'), p = $('#s-pw'), p2 = $('#s-pw2');
+    let usernameTouched = false;
+    n.oninput = () => { if (!usernameTouched) un.value = Users.slug(n.value || ''); };
+    un.oninput = () => { usernameTouched = true; un.value = un.value.toLowerCase(); };
     p.oninput = () => $('.s-pw2').classList.toggle('hidden', !p.value);
     $('#s-cancel')?.addEventListener('click', () => this.show());
     setTimeout(() => n.focus(), 60);
     $('#g-setup').onsubmit = async e => {
       e.preventDefault();
+      if (!Users.validUsername(un.value.trim())) { $('#g-msg').textContent = 'Username must be 2–24 characters: letters, numbers, dots, underscores or hyphens.'; return un.focus(); }
       if (p.value && p.value !== p2.value) { $('#g-msg').textContent = "Passwords don't match."; return p2.focus(); }
-      const u = await Users.create(n.value, p.value);
-      this.prompt(u);
+      try { const u = await Users.create(n.value, p.value, un.value.trim()); this.prompt(u); }
+      catch (err) { $('#g-msg').textContent = err.message || 'Account could not be created.'; }
     };
   },
   done(u, unlocking) {

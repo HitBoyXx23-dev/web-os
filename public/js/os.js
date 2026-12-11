@@ -19,6 +19,13 @@ const OS = {
   user: 'user', account: null, cfg: {}, notes: [], afterLogin: null,
   load() {
     try { this.cfg = JSON.parse(localStorage.getItem('novaos.cfg')) || {}; } catch (e) { this.cfg = {}; }
+    // Earlier setup builds accidentally enabled GRUB by default. Migrate only
+    // configurations that never explicitly chose a boot-menu preference.
+    if (this.cfg.setupDone && this.cfg.bootMenuConfigured !== true) {
+      this.cfg.fastBoot = true;
+      this.cfg.bootMenuConfigured = true;
+      try { localStorage.setItem('novaos.cfg', JSON.stringify(this.cfg)); } catch (e) {}
+    }
     if (this.cfg.wisp || this.cfg.partyServer) {
       delete this.cfg.wisp; delete this.cfg.partyServer;
       try { localStorage.setItem('novaos.cfg', JSON.stringify(this.cfg)); } catch (e) {}

@@ -8,7 +8,7 @@ const Setup = {
     const st = {
       shell: c.shell && (c.shell in SHELL_PRESETS || c.shell === 'custom') ? c.shell : 'hitboy',
       custom: { ...SHELL_PRESETS.hitboy, ...c.shellCustom }, mode: c.theme || 'dark', themeName: c.themeName || null,
-      name: '', pw: '', pw2: '', proxy: c.proxy !== false, boot: !c.fastBoot, icons: c.desktopIcons !== false, cloak: c.cloak || 'None',
+      name: '', username: '', usernameTouched: false, pw: '', pw2: '', proxy: c.proxy !== false, boot: c.fastBoot === false, icons: c.desktopIcons !== false, cloak: c.cloak || 'None',
     };
     const preset = () => st.shell === 'custom' ? st.custom : SHELL_PRESETS[st.shell];
     const theme = () => THEMES[st.themeName] || THEMES[preset().theme] || THEMES.default;
@@ -32,7 +32,7 @@ const Setup = {
           ${Object.entries(THEMES).map(([id, t]) => `<button class="su-theme ${st.themeName === id ? 'on' : ''}" data-theme="${id}"><i style="background:${t.wall}"><em style="background:${t.accent}"></em></i><b>${esc(t.name)}</b></button>`).join('')}</div>`,
       account: () => `<h2>Create your account</h2><p class="su-sub">Used to sign in. The password is optional and only stored (hashed) in this browser.</p>
         <div class="su-form"><label class="field">Your name<input data-f="name" value="${esc(st.name)}" maxlength="32" autocomplete="name" spellcheck="false"></label>
-        <label class="field">Username<input class="su-user" value="${esc(st.name ? Users.slug(st.name) : '')}" disabled></label>
+        <label class="field">Username<input class="su-user" data-f="username" value="${esc(st.username || (st.name ? Users.slug(st.name) : ''))}" maxlength="24" minlength="2" pattern="[a-zA-Z0-9._-]{2,24}" autocomplete="username" spellcheck="false" required></label>
         <label class="field"><span>Password <span class="muted">(optional)</span></span><input data-f="pw" type="password" value="${esc(st.pw)}" autocomplete="new-password"></label>
         <label class="field">Confirm password<input data-f="pw2" type="password" value="${esc(st.pw2)}" autocomplete="new-password"></label></div>`,
       options: () => `<h2>Apps & privacy</h2><p class="su-sub">You can change these in Settings.</p>
@@ -62,6 +62,9 @@ const Setup = {
     const next = () => {
       if (step === 'account') {
         if (!st.name.trim()) return msg('Enter your name.');
+        st.username = (st.username || Users.slug(st.name)).trim().toLowerCase();
+        if (!Users.validUsername(st.username)) return msg('Username must be 2–24 characters: letters, numbers, dots, underscores or hyphens.');
+        if (Users.get(st.username)) return msg('That username is already taken. Choose another one.');
         if (st.pw !== st.pw2) return msg("Passwords don't match.");
       }
       const list = steps(); step = list[list.findIndex(s => s[0] === step) + 1][0]; draw();
@@ -76,7 +79,12 @@ const Setup = {
       const th = e.target.closest('[data-theme]'); if (th) { st.themeName = th.dataset.theme || null; return draw(); }
     };
     el.oninput = e => {
-      const f = e.target.dataset.f; if (f) { st[f] = e.target.value; if (f === 'name') el.querySelector('.su-user').value = e.target.value ? Users.slug(e.target.value) : ''; msg(''); }
+      const f = e.target.dataset.f; if (f) {
+        st[f] = f === 'username' ? e.target.value.toLowerCase() : e.target.value;
+        if (f === 'username') st.usernameTouched = true;
+        if (f === 'name' && !st.usernameTouched) { st.username = Users.slug(e.target.value); el.querySelector('.su-user').value = st.username; }
+        msg('');
+      }
     };
     el.onchange = e => {
       const d = e.target.dataset;
@@ -90,12 +98,12 @@ const Setup = {
       const log = el.querySelector('.su-log'), bar = el.querySelector('.su-bar i'), p = preset();
       const tasks = [
         ['Preparing the file system', () => FS.ready],
-        [rerun ? 'Updating your account' : `Creating the account "${Users.slug(st.name)}"`, async () => { if (!rerun) st.user = await Users.create(st.name, st.pw); }],
+        [rerun ? 'Updating your account' : `Creating the account "${Users.slug(st.name)}"`, async () => { if (!rerun) st.user = await Users.create(st.name, st.pw, st.username || Users.slug(st.name)); }],
         [`Setting up the ${st.shell === 'custom' ? 'hybrid' : p.name} ${p.cli ? 'console' : 'desktop'}`, () => OS.set({
           shell: st.shell, ...(st.shell === 'custom' ? { shellCustom: { top: p.top, bottom: p.bottom, launcher: p.launcher, chrome: p.chrome, theme: p.theme } } : {}),
           themeName: st.themeName, theme: st.mode, accent: null, wall: null, ...(p.cli ? {} : { lastGui: st.shell }) })],
         ['Configuring the proxy', () => OS.set({ proxy: st.proxy })],
-        ['Applying privacy settings', () => OS.set({ cloak: st.cloak === 'None' ? null : st.cloak, fastBoot: !st.boot, desktopIcons: st.icons })],
+        ['Applying privacy settings', () => OS.set({ cloak: st.cloak === 'None' ? null : st.cloak, fastBoot: !st.boot, bootMenuConfigured: true, desktopIcons: st.icons })],
         [`Registering ${Object.keys(ALL_APPS).length} apps and ${WEB_CATALOG.length + Object.keys(GAME_APPS).length + Object.keys(DOS_APPS).length} games`, () => {}],
         ['Finishing up', () => OS.set({ setupDone: true })],
       ];
