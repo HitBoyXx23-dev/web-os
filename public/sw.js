@@ -9,8 +9,8 @@ importScripts('hitboy/engine.js');
 const { ScramjetServiceWorker } = $scramjetLoadWorker();
 const scramjet = new ScramjetServiceWorker();
 
-const BUILD = 'novaos-v37';
-const CACHE = 'novaos-v37';
+const BUILD = 'novaos-v38';
+const CACHE = 'novaos-v38';
 const BASE = new URL('./', self.location).pathname;
 // Small core needed to boot offline, including the HitBoy rewriter; everything else is cached the first time it's used.
 const SHELL = ['', 'index.html', 'css/os.css', 'css/shells.css', 'manifest.webmanifest',
@@ -158,7 +158,8 @@ async function hitboyClient() {
     try {
       port = await Promise.any(requests.map(async request => {
         const candidate = await request;
-        await pingBareMuxPort(candidate);
+        try { await pingBareMuxPort(candidate); }
+        catch (error) { try { candidate.close(); } catch (e) {} throw error; }
         if (selectedPort) {
           try { candidate.close(); } catch (e) {}
           throw new Error('Another tab already supplied a healthy BareMux port.');

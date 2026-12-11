@@ -44,7 +44,7 @@ test('Assistant redesign is loaded with a cache-busted URL and registered as an 
 
 
 test('service worker migration uses a version handshake and waits for control', () => {
-  assert.match(sw, /const BUILD = 'novaos-v37'/);
+  assert.match(sw, /const BUILD = 'novaos-v38'/);
   assert.match(sw, /hitboy:version/);
   assert.match(os, /hitboyWorkerVersion/);
   assert.ok(os.includes('novaos.sw-migration.'));
@@ -93,4 +93,14 @@ test('BareMux bridge closes invalid and losing candidate ports', () => {
   assert.ok(sw.includes('let selectedPort = null'));
   assert.ok(sw.includes('if (selectedPort)'));
   assert.ok(sw.includes('candidate.close()'));
+});
+
+
+test('failed BareMux candidate pings close the candidate before retrying', () => {
+  assert.ok(sw.includes('catch (error) { try { candidate.close(); } catch (e) {} throw error; }'));
+});
+
+test('service worker activation preserves the separate user-settings cache', () => {
+  assert.ok(sw.includes("if (k !== CACHE && k !== SETTINGS) await caches.delete(k)"));
+  assert.ok(sw.includes("const SETTINGS = 'hitboy-settings'"));
 });

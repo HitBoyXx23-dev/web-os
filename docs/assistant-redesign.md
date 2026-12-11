@@ -49,3 +49,5 @@
 - The Scramjet direct-client integration is shipped in service-worker build `novaos-v36`, forcing clients on v35 to replace the worker and reload.
 
 - The v37 bridge closes invalid SharedWorker ports and any healthy candidate that loses the race to the first responsive tab, preventing unused connections from accumulating when multiple Web-OS tabs are open.
+
+- The v38 bridge also closes a candidate port when the ping itself throws, not only when it times out or returns an invalid response. A regression test now protects the separate settings cache from activation cleanup.
