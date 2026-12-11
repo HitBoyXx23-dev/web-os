@@ -62,7 +62,7 @@ test('Assistant fills the native window body without nested page scrolling', () 
 test('service worker uses a direct BareMux port bridge instead of all-clients discovery', () => {
   assert.match(sw, /hitboy:request-baremux-port/);
   assert.ok(sw.includes('new BareMux.BareClient(port)'));
-  assert.ok(sw.includes('Promise.any(requests)'));
+  assert.ok(sw.includes('Promise.any(requests.map'));
   assert.equal(sw.includes('new BareMux.BareClient()'), false);
   assert.ok(browser.includes("new SharedWorker(BASE + 'baremux/worker.js', 'bare-mux-worker')"));
   assert.ok(browser.includes('reply.postMessage({ port: bridge.port }, [bridge.port])'));
