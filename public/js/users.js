@@ -3,10 +3,13 @@
 const Users = {
   KEY: 'novaos.users',
   list() {
-    try {
-      const stored = JSON.parse(localStorage.getItem(this.KEY));
-      if (Array.isArray(stored) && stored.length) return stored.filter(u => u && typeof u.user === 'string' && typeof u.name === 'string');
-    } catch (e) {}
+    const raw = localStorage.getItem(this.KEY);
+    if (raw !== null) {
+      try {
+        const stored = JSON.parse(raw);
+        if (Array.isArray(stored)) return stored.filter(u => u && typeof u.user === 'string' && typeof u.name === 'string');
+      } catch (e) {}
+    }
     const legacy = localStorage.getItem('novaos.user'); // single-user name from older versions
     return legacy ? [{ name: legacy.replace(/_/g, ' '), user: this.slug(legacy), hash: null, color: AVATAR_COLORS[0] }] : [];
   },
