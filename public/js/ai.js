@@ -51,7 +51,12 @@ const aiMd = t => esc(t).replace(/```(\w*)\n?([\s\S]*?)(```|$)/g, (m, l, c) => `
 
 APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', bg: '#7c3aed' }, cat: 'Apps', w: 820, h: 620, run(body, win) {
   const cfg = () => ({ provider: localStorage.getItem('novaos.aiProvider') || 'local', model: localStorage.getItem('novaos.aiModel') || LOCAL_MODELS[0][0], key: localStorage.getItem('novaos.aiKey') || '' });
-  let msgs = JSON.parse(localStorage.getItem('novaos.aiChat') || '[]'), busy = false, abort = null, engine = null, engineModel = null;
+  let msgs = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem('novaos.aiChat') || '[]');
+    if (Array.isArray(saved)) msgs = saved.filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-40);
+  } catch (e) { localStorage.removeItem('novaos.aiChat'); }
+  let busy = false, abort = null, engine = null, engineModel = null, requestId = 0;
   body.innerHTML = `<div class="ai"><header class="ai-head"><b>Assistant</b><span class="ai-who small muted"></span><span class="grow"></span>
       <button class="ghost small" data-a="new">${glyph('plus', 14)}New chat</button><button class="ghost small" data-a="settings">${glyph('settings', 14)}Model</button></header>
     <div class="ai-settings hidden"></div><div class="ai-log"></div>
@@ -59,7 +64,18 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
       <input class="ai-file" type="file" accept="image/*" multiple hidden><textarea rows="1" placeholder="Ask anything…"></textarea><button class="primary" data-a="send">Send</button></div></form></div>`;
   const $a = s => body.querySelector(s), log = $a('.ai-log'), ta = $a('textarea');
   let pending = [];
-  const save = () => localStorage.setItem('novaos.aiChat', JSON.stringify(msgs.slice(-40)));
+  const save = () => {
+    try { localStorage.setItem('novaos.aiChat', JSON.stringify(msgs.slice(-40))); }
+    catch (e) { OS.toast('Chat history could not be saved. Browser storage may be full.'); }
+  };
+  const historyForClaude = () => {
+    const history = msgs.slice(0, -1).filter(m => m && (m.role === 'user' || m.role === 'assistant'))
+      .map(m => ({ role: m.role, content: claudeContent(m) }))
+      .filter(m => Array.isArray(m.content) ? m.content.length > 0 : !!m.content.trim());
+    while (history.length && history[0].role !== 'user') history.shift();
+    while (history.length > 1 && history.at(-1).role === 'assistant') history.pop();
+    return history;
+  };
   const mediaUrls = [];
   const modelName = c => {
     const list = c.provider === 'image' || c.provider === 'video' ? MEDIA_MODELS : c.provider === 'site' ? SITE_MODELS : LOCAL_MODELS;
@@ -151,10 +167,12 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     const { default: Anthropic } = await import(ANTHROPIC_SDK);
     const client = new Anthropic({ apiKey: c.key, dangerouslyAllowBrowser: true });
     // Server-side fallback: if Claude Opus 5.5 declines, the API retries on a fallback model in the same call.
+    const messages = historyForClaude().slice(-30);
+    if (!messages.length || messages[0].role !== 'user') throw new Error('Start a new chat message before using Claude.');
     const stream = client.beta.messages.stream({
       model: 'claude-opus-5-5', max_tokens: 16000, system: AI_SYSTEM,
       output_config: { effort: 'medium' }, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
-      messages: msgs.slice(0, -1).slice(-30).filter((m, i, arr) => arr.findIndex(x => x.role === 'user') <= i).map(m => ({ role: m.role, content: claudeContent(m) })), // must start with a user turn
+      messages,
     });
     abort = () => stream.abort();
     out.content = '';
@@ -177,7 +195,8 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     out.content = 'Writing…'; render();
     const style = SITE_MODELS.some(m => m[0] === cfg().model) ? cfg().model : SITE_MODELS[0][0];
     const turns = msgs.slice(0, -1).slice(-8).map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content || (m.images?.length ? '(a picture was attached)' : '')}`);
-    out.content = await fetchText(turns.join('\n') + '\nAssistant:', style, ctl.signal);
+    const prompt = `${AI_SYSTEM}\n\nConversation:\n${turns.join('\n')}\nAssistant:`;
+    out.content = await fetchText(prompt, style, ctl.signal);
   };
   const runMedia = async (out, render) => {
     const c = cfg(), video = c.provider === 'video';
@@ -211,14 +230,30 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
   const send = async text => {
     text = text.trim();
     if (busy || (!text && !pending.length)) return;
+    const currentRequest = ++requestId;
     const shots = pending.splice(0);
     shots.forEach(p => URL.revokeObjectURL(p.url));
     drawPending();
-    const images = shots.map(p => { const path = FS.freeName('/Pictures', p.name); FS.writeBytes(path, p.bytes, 'image/jpeg'); return path; });
+    let images = [];
+    try {
+      images = shots.map(p => {
+        const path = FS.freeName('/Pictures', p.name);
+        FS.writeBytes(path, p.bytes, 'image/jpeg');
+        return path;
+      });
+    } catch (e) {
+      OS.toast('The attachment could not be saved. Check available storage.');
+      setBusy(false);
+      return;
+    }
     msgs.push({ role: 'user', content: text, ...(images.length ? { images } : {}) }); draw();
     const out = push('assistant', '…'); setBusy(true);
     const el = () => log.lastElementChild;
-    const render = () => { el().innerHTML = aiMd(out.content || '…'); log.scrollTop = 1e9; };
+    const render = () => {
+      if (currentRequest !== requestId || !el()) return;
+      el().innerHTML = aiMd(out.content || '…');
+      log.scrollTop = 1e9;
+    };
     try {
       const provider = cfg().provider;
       await (provider === 'claude' ? runClaude : provider === 'site' ? runSite : provider === 'image' || provider === 'video' ? runMedia : runLocal)(out, render);
@@ -228,13 +263,23 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
       if (!m && statusLine.test(out.content)) out.content = '';
       if (m) out.content = (out.content && !statusLine.test(out.content) && !out.content.startsWith('Making ') ? out.content + '\n\n' : '') + '⚠️ ' + m;
     }
-    if (!out.content || out.content === '…') msgs.pop();
+    if (currentRequest !== requestId) return;
+    if (!out.content || out.content === '…') {
+      const index = msgs.indexOf(out);
+      if (index >= 0) msgs.splice(index, 1);
+    }
     abort = null; setBusy(false); draw(); save();
   };
 
   body.onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
-    if (a === 'new') { abort?.(); msgs = []; pending.splice(0).forEach(p => URL.revokeObjectURL(p.url)); drawPending(); save(); draw(); }
+    if (a === 'new') {
+      requestId++;
+      abort?.(); abort = null; setBusy(false);
+      msgs = [];
+      pending.splice(0).forEach(p => URL.revokeObjectURL(p.url));
+      drawPending(); save(); draw();
+    }
     if (a === 'file') $a('.ai-file').click();
     const drop = e.target.closest('[data-drop]'); if (drop) { const [gone] = pending.splice(+drop.dataset.drop, 1); if (gone) URL.revokeObjectURL(gone.url); drawPending(); }
     if (a === 'settings') { $a('.ai-settings').classList.toggle('hidden'); settings(); }
