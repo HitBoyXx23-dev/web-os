@@ -1,26 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import WebSocket from 'ws';
-import wispServer from '../api/wisp.js';
 
 test('Wisp endpoint serves HTTP health and accepts WebSocket upgrades', async t => {
-  await new Promise((resolve, reject) => {
-    wispServer.once('error', reject);
-    wispServer.listen(0, '127.0.0.1', resolve);
-  });
-  t.after(async () => {
-    if (!wispServer.listening) return;
-    await new Promise(resolve => wispServer.close(resolve));
+  const port = 30000 + (process.pid % 20000);
+  const child = spawn(process.execPath, ['--input-type=module', '-e',
+    `import server from './api/wisp.js'; server.listen(${port}, '127.0.0.1');`
+  ], { cwd: process.cwd(), stdio: 'ignore' });
+  let socket = null;
+  t.after(() => {
+    if (socket && socket.readyState !== WebSocket.CLOSED) socket.terminate();
+    if (!child.killed) child.kill('SIGKILL');
   });
 
-  const address = wispServer.address();
-  const base = `http://127.0.0.1:${address.port}`;
-  const health = await fetch(base + '/api/wisp');
-  assert.equal(health.status, 200);
+  const base = `http://127.0.0.1:${port}`;
+  let health;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    try {
+      health = await fetch(base + '/api/wisp');
+      if (health.ok) break;
+    } catch (error) {}
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  assert.ok(health?.ok, 'Wisp HTTP health endpoint did not start.');
   assert.deepEqual(await health.json(), { ok: true });
 
-  const socket = new WebSocket(base.replace('http:', 'ws:') + '/api/wisp/');
-  t.after(() => { if (socket.readyState !== WebSocket.CLOSED) socket.terminate(); });
+  socket = new WebSocket(base.replace('http:', 'ws:') + '/api/wisp/');
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('Wisp WebSocket upgrade timed out.')), 5000);
     socket.once('open', () => { clearTimeout(timer); resolve(); });
