@@ -51,3 +51,12 @@
 - The v37 bridge closes invalid SharedWorker ports and any healthy candidate that loses the race to the first responsive tab, preventing unused connections from accumulating when multiple Web-OS tabs are open.
 
 - The v38 bridge also closes a candidate port when the ping itself throws, not only when it times out or returns an invalid response. A regression test now protects the separate settings cache from activation cleanup.
+
+
+## Account, setup and boot reliability
+
+- Setup now lets the user choose a custom username independently of their display name, and the add-account screen has the same editable username field.
+- Account creation validates username format and uniqueness, persists the account, and reports browser-storage failures rather than silently continuing with an unsaved account. Password changes also report persistence errors.
+- Existing setup configurations that never recorded an explicit boot-menu choice are migrated to skip GRUB by default. The boot-menu preference is now explicitly recorded when selected in Setup or Settings.
+- Settings switches are full-row labels, so clicking the description as well as the switch changes the setting. The native switch remains directly clickable.
+- An intentionally empty account list remains empty; it no longer revives a stale legacy account entry.
