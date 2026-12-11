@@ -44,7 +44,7 @@ test('Assistant redesign is loaded with a cache-busted URL and registered as an 
 
 
 test('service worker migration uses a version handshake and waits for control', () => {
-  assert.match(sw, /const BUILD = 'novaos-v39'/);
+  assert.match(sw, /const BUILD = 'novaos-v40'/);
   assert.match(sw, /hitboy:version/);
   assert.match(os, /hitboyWorkerVersion/);
   assert.ok(os.includes('novaos.sw-migration.'));
@@ -103,4 +103,13 @@ test('failed BareMux candidate pings close the candidate before retrying', () =>
 test('service worker activation preserves the separate user-settings cache', () => {
   assert.ok(sw.includes("if (k !== CACHE && k !== SETTINGS) await caches.delete(k)"));
   assert.ok(sw.includes("const SETTINGS = 'hitboy-settings'"));
+});
+
+
+test('offline shell install fails atomically rather than replacing a healthy old cache with a partial one', () => {
+  assert.ok(sw.includes('e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)))'));
+  assert.equal(sw.includes('c.addAll(SHELL)).catch(() => {})'), false);
+  assert.ok(sw.includes('const CACHE_MAX_ENTRIES = 180'));
+  assert.ok(sw.includes('const excess = keys.length - CACHE_MAX_ENTRIES'));
+  assert.ok(sw.includes('keys.slice(0, excess).map(key => c.delete(key))'));
 });

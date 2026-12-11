@@ -60,3 +60,9 @@
 - Existing setup configurations that never recorded an explicit boot-menu choice are migrated to skip GRUB by default. The boot-menu preference is now explicitly recorded when selected in Setup or Settings.
 - Settings switches are full-row labels, so clicking the description as well as the switch changes the setting. The native switch remains directly clickable.
 - An intentionally empty account list remains empty; it no longer revives a stale legacy account entry.
+
+
+## Offline cache safety
+
+- The service worker now refuses to activate a new build if its complete offline shell cannot be added to the new cache. This leaves the previous active worker and cache available rather than silently replacing them with an incomplete shell.
+- Runtime cache growth is capped at 180 entries. Older entries are evicted first when the cap is exceeded; the dedicated user-settings cache remains separate.

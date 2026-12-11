@@ -9,8 +9,9 @@ importScripts('hitboy/engine.js');
 const { ScramjetServiceWorker } = $scramjetLoadWorker();
 const scramjet = new ScramjetServiceWorker();
 
-const BUILD = 'novaos-v39';
-const CACHE = 'novaos-v39';
+const BUILD = 'novaos-v40';
+const CACHE = 'novaos-v40';
+const CACHE_MAX_ENTRIES = 180;
 const BASE = new URL('./', self.location).pathname;
 // Small core needed to boot offline, including the HitBoy rewriter; everything else is cached the first time it's used.
 const SHELL = ['', 'index.html', 'css/os.css', 'css/shells.css', 'manifest.webmanifest',
@@ -19,7 +20,10 @@ const SHELL = ['', 'index.html', 'css/os.css', 'css/shells.css', 'manifest.webma
 
 self.addEventListener('install', e => {
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {}));
+  // Fail installation if the offline shell cannot be cached completely. The browser
+  // then keeps the previous active worker and its cache instead of activating a
+  // partially populated replacement.
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)));
 });
 self.addEventListener('activate', e => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== CACHE && k !== SETTINGS) await caches.delete(k);
@@ -45,7 +49,12 @@ async function shell(req) {
     const heavy = +(res.headers.get('content-length') || 0) > 2 * 1024 * 1024 || /^(video|audio)\//.test(type);
     if (res.ok && res.status === 200 && !req.headers.has('range') && !heavy) {
       const copy = res.clone();
-      caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
+      caches.open(CACHE).then(async c => {
+        await c.put(req, copy);
+        const keys = await c.keys();
+        const excess = keys.length - CACHE_MAX_ENTRIES;
+        if (excess > 0) await Promise.all(keys.slice(0, excess).map(key => c.delete(key)));
+      }).catch(() => {});
     }
     return res;
   } catch (err) {
