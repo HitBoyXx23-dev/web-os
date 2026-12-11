@@ -44,7 +44,7 @@ const OS = {
     if (!fav) { fav = document.createElement('link'); fav.rel = 'icon'; document.head.appendChild(fav); }
     fav.href = c ? c.icon : 'data:image/svg+xml,' + encodeURIComponent($('#mark-tpl').innerHTML.trim().replace('<svg', `<svg xmlns="http://www.w3.org/2000/svg" style="color:${accent}"`).replace(/currentColor/g, accent));
   },
-  dock() { return (this.cfg.dock || DEFAULT_DOCK).filter(id => ALL_APPS[id]); },
+  dock() { return [...new Set(['assistant', ...(this.cfg.dock || DEFAULT_DOCK)])].filter(id => ALL_APPS[id]); },
   // Installed App Store apps become regular apps (desktop icon, dock, launcher).
   syncApps() {
     for (const id of Object.keys(ALL_APPS)) if (id.startsWith('web:')) delete ALL_APPS[id];

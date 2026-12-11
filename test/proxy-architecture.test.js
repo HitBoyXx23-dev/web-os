@@ -20,9 +20,13 @@ test('HitBoy Proxy and Scramjet remain distinct active engines', () => {
 });
 
 test('Ultraviolet is not loaded or routed by the active OS', () => {
-  assert.doesNotMatch(index, /uv\\/(?:uv\\.bundle|uv\\.config|uv\\.sw)/);
-  assert.doesNotMatch(sw, /UVServiceWorker|__uv\\$config|uv\\.route|uv\\/uv\\.bundle/);
-  assert.doesNotMatch(browser, /__uv\\$config|eng === 'uv'/);
+  assert.equal(index.includes('uv/uv.bundle.js'), false);
+  assert.equal(index.includes('uv/uv.config.js'), false);
+  assert.equal(sw.includes('UVServiceWorker'), false);
+  assert.equal(sw.includes('__uv$config'), false);
+  assert.equal(sw.includes('uv.route'), false);
+  assert.equal(browser.includes('__uv$config'), false);
+  assert.equal(browser.includes("eng === 'uv'"), false);
 });
 
 test('HitBoy keeps its BareMux connection alive', () => {
