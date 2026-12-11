@@ -48,7 +48,7 @@ test('Assistant redesign is loaded with a cache-busted URL and registered as an 
 
 
 test('service worker migration uses a version handshake and waits for control', () => {
-  assert.match(sw, /const BUILD = 'novaos-v42'/);
+  assert.match(sw, /const BUILD = 'novaos-v43'/);
   assert.match(sw, /hitboy:version/);
   assert.match(os, /hitboyWorkerVersion/);
   assert.ok(os.includes('novaos.sw-migration.'));
@@ -75,7 +75,7 @@ test('service worker uses a direct BareMux port bridge instead of all-clients di
 
 test('proxy startup requires a reachable Wisp relay and has a bounded transport timeout', () => {
   assert.ok(browser.includes("if (!await this.probe(url)) throw new Error"));
-  assert.ok(browser.includes('BareMux did not finish initializing within 12 seconds'));
+  assert.ok(browser.includes('The BareMux worker responded, but transport setup did not finish'));
 });
 
 
