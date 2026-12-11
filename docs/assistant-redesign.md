@@ -25,3 +25,11 @@
 - Ultraviolet is not an active engine and is no longer imported or routed by the OS. Legacy `/uv/` routes are not used.
 - HitBoy's custom transport adapter is `public/hitboy/transport.mjs`; it currently uses BareMux/Wisp and the libcurl/Epoxy transport libraries for network carriage. Those are transport dependencies, not the HitBoy page-rewriting engine.
 - The BareMux connection is retained by `WebProxy` so it remains reachable while the service worker uses its SharedWorker port.
+
+
+## Worker migration and Assistant window sizing (2026-12-11)
+- The root service worker identifies itself as `novaos-v34` through a MessageChannel version handshake.
+- Startup unregisters legacy UV-scoped service workers and replaces a root worker that does not answer the current version handshake, then reloads once to discard the old controller.
+- Proxy startup now waits up to 10 seconds for the new root service worker to control the page before setting up BareMux. It verifies that BareMux reports an active transport.
+- The Assistant window body is a flex container with hidden overflow so the redesigned sidebar, chat log, and composer receive the full app viewport rather than relying on an overflowing auto-height body.
+- The unused Ultraviolet npm dependency has been removed. The old `public/uv/` files are retained temporarily for compatibility with tabs still running the previous deployment; the active OS does not import or route them.

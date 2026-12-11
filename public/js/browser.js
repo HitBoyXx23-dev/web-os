@@ -52,16 +52,15 @@ const WebProxy = {
         files: { wasm: BASE + 'scram/scramjet.wasm.wasm', all: BASE + 'scram/scramjet.all.js', sync: BASE + 'scram/scramjet.sync.js' },
       });
       await this._sj.init();
-      // Older versions registered a worker under /uv/; the root worker now handles both engines.
-      for (const r of await navigator.serviceWorker.getRegistrations()) if (r.scope !== new URL(BASE, location).href) await r.unregister();
-      await navigator.serviceWorker.register(BASE + 'sw.js', { scope: BASE });
+      await navigator.serviceWorker.register(BASE + 'sw.js', { scope: BASE, updateViaCache: 'none' });
       await navigator.serviceWorker.ready;
       if (!navigator.serviceWorker.controller) {
-        await new Promise(res => {
-          navigator.serviceWorker.addEventListener('controllerchange', res, { once: true });
-          setTimeout(res, 1500);
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error('The updated HitBoy service worker did not take control. Reload the page and try again.')), 10000);
+          navigator.serviceWorker.addEventListener('controllerchange', () => { clearTimeout(timer); resolve(); }, { once: true });
         });
       }
+      if (!navigator.serviceWorker.controller) throw new Error('Proxy worker is not controlling this page.');
       this.syncAdblock();
       await this.setTransport();
     })().catch(e => { this._ready = null; throw e; });
@@ -80,6 +79,8 @@ const WebProxy = {
     if (this.transport() === 'hitboy') await conn.setTransport(BASE + 'hitboy/transport.mjs', [{ wisp: this.wispUrl() }]);
     else if (this.transport() === 'libcurl') await conn.setTransport(BASE + 'libcurl/index.mjs', [{ websocket: this.wispUrl() }]);
     else await conn.setTransport(BASE + 'epoxy/index.mjs', [{ wisp: this.wispUrl() }]);
+    const activeTransport = await conn.getTransport();
+    if (!activeTransport) throw new Error('BareMux did not confirm an active network transport.');
   },
   encode(url, eng = this.engineFor(url)) {
     if (eng === 'scramjet') return this._sj.encodeUrl(url);

@@ -324,6 +324,48 @@ if (/relay=/.test(location.hash)) history.replaceState(null, '', location.pathna
 if (!OS.cfg.hitboySites) OS.set({ installed: [...new Set([...(OS.cfg.installed || []), ...HITBOY_SITES.map(x => x.id)])], hitboySites: 1 });
 OS.syncApps(); OS.initDesktop();
 FS.ready.then(() => Boot.start());
-// Register the service worker right away so HitBoy Web-OS works offline and can be installed as an app.
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register(BASE + 'sw.js', { scope: BASE, updateViaCache: 'none' }).then(reg => reg.update()).catch(() => {});
+// Register and migrate the root service worker. Old UV-era workers can keep controlling a
+// tab after deployment, so identify them by a version handshake instead of trusting the URL.
+const HITBOY_SW_BUILD = 'novaos-v34';
+async function hitboyWorkerVersion(worker, timeout = 900) {
+  if (!worker) return null;
+  return new Promise(resolve => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => { channel.port1.close(); resolve(null); }, timeout);
+    channel.port1.onmessage = e => { clearTimeout(timer); channel.port1.close(); resolve(e.data || null); };
+    try { worker.postMessage({ type: 'hitboy:version' }, [channel.port2]); }
+    catch (e) { clearTimeout(timer); channel.port1.close(); resolve(null); }
+  });
+}
+async function registerHitBoyWorker() {
+  if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+  const scope = new URL(BASE, location.href).href;
+  const regs = await navigator.serviceWorker.getRegistrations();
+  let removedLegacy = false;
+  for (const reg of regs) {
+    const script = reg.active?.scriptURL || reg.waiting?.scriptURL || reg.installing?.scriptURL || '';
+    if (reg.scope !== scope && /\\/uv\\/uv\\.sw\\.js(?:$|\\?)/.test(script)) {
+      await reg.unregister(); removedLegacy = true;
+    }
+  }
+  const rootReg = regs.find(r => r.scope === scope);
+  if (rootReg?.active) {
+    const version = await hitboyWorkerVersion(rootReg.active);
+    if (version !== HITBOY_SW_BUILD) {
+      await rootReg.unregister();
+      removedLegacy = true;
+    }
+  }
+  const migrationKey = 'novaos.sw-migration.' + HITBOY_SW_BUILD;
+  if (removedLegacy && sessionStorage.getItem(migrationKey) !== 'reloaded') {
+    sessionStorage.setItem(migrationKey, 'reloaded');
+    location.reload();
+    return;
+  }
+  const reg = await navigator.serviceWorker.register(BASE + 'sw.js', { scope: BASE, updateViaCache: 'none' });
+  await reg.update();
+  const active = reg.active || await navigator.serviceWorker.ready.then(r => r.active);
+  if (active && await hitboyWorkerVersion(active) === HITBOY_SW_BUILD) sessionStorage.removeItem(migrationKey);
+}
+registerHitBoyWorker().catch(e => console.warn('[HitBoy] Service worker setup failed:', e));
 OS.updateProxyDot();

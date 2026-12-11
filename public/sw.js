@@ -9,7 +9,8 @@ importScripts('hitboy/engine.js');
 const { ScramjetServiceWorker } = $scramjetLoadWorker();
 const scramjet = new ScramjetServiceWorker();
 
-const CACHE = 'novaos-v33';
+const BUILD = 'novaos-v34';
+const CACHE = 'novaos-v34';
 const BASE = new URL('./', self.location).pathname;
 // Small core needed to boot offline, including the HitBoy rewriter; everything else is cached the first time it's used.
 const SHELL = ['', 'index.html', 'css/os.css', 'css/shells.css', 'manifest.webmanifest',
@@ -67,11 +68,15 @@ const SETTINGS = 'hitboy-settings';
 let adblock = true;
 const settingsReady = caches.open(SETTINGS).then(c => c.match('/__adblock')).then(r => r ? r.text() : '1').then(v => { adblock = v !== '0'; }).catch(() => {});
 self.addEventListener('message', e => {
+  if (e.data?.type === 'hitboy:version') {
+    e.ports?.[0]?.postMessage(BUILD);
+    return;
+  }
   if (e.data?.hitboy !== 'adblock') return;
   adblock = !!e.data.on; caches.open(SETTINGS).then(c => c.put('/__adblock', new Response(adblock ? '1' : '0'))).catch(() => {});
 });
 // The real address behind a proxied request.
-// HitBoy: /hb/<absolute URL>. Scramjet: /scramjet/<encoded URL>. Ultraviolet: /uv/service/<xor codec>.
+// HitBoy: /hb/<absolute URL>. Scramjet: /scramjet/<encoded URL>.
 function proxiedTarget(url) {
   try {
     const hit = self.HitBoyProxy && HitBoyProxy.targetOf(url.href, BASE);

@@ -692,6 +692,8 @@ select option { background: var(--surface-2); color: var(--text); }
 /* Assistant */
 .ai { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .ai-shell { display: flex; height: 100%; min-height: 0; background: var(--surface); color: var(--text); }
+.win > .body:has(> .ai-shell) { display: flex; overflow: hidden; min-width: 0; min-height: 0; }
+.ai-shell { width: 100%; flex: 1 1 auto; min-width: 0; }
 .ai-sidebar { width: 238px; flex: 0 0 238px; display: flex; flex-direction: column; gap: 7px; padding: 14px 11px 10px; background: var(--surface-2); border-right: 1px solid var(--line); min-height: 0; }
 .ai-brand { display: flex; align-items: center; gap: 9px; padding: 4px 7px 17px; font-size: 14px; letter-spacing: -.02em; }
 .ai-brand-mark { display: grid; place-items: center; width: 29px; height: 29px; border-radius: 9px; color: white; font-size: 19px; background: linear-gradient(145deg,#8b5cf6,#2563eb); }

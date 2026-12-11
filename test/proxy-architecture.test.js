@@ -41,3 +41,19 @@ test('Assistant redesign is loaded with a cache-busted URL and registered as an 
   assert.match(css, /\.ai-shell/);
   assert.match(os, /const DEFAULT_DOCK = \['assistant'/);
 });
+
+
+test('service worker migration uses a version handshake and waits for control', () => {
+  assert.match(sw, /const BUILD = 'novaos-v34'/);
+  assert.match(sw, /hitboy:version/);
+  assert.match(os, /hitboyWorkerVersion/);
+  assert.match(os, /novaos\\.sw-migration/);
+  assert.match(browser, /Proxy worker is not controlling this page/);
+  assert.match(browser, /conn\.getTransport\(\)/);
+});
+
+test('Assistant fills the native window body without nested page scrolling', () => {
+  assert.match(css, /\\.win > \\.body:has\\(> \\.ai-shell\\) \\{ display: flex; overflow: hidden/);
+  assert.match(css, /\\.ai-shell \\{ width: 100%; flex: 1 1 auto/);
+  assert.match(html, /assistant-redesign-4/);
+});
