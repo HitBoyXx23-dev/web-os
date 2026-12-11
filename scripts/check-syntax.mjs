@@ -3,7 +3,6 @@ import { spawnSync } from 'node:child_process';
 import { resolve, relative } from 'node:path';
 
 const roots = ['api', 'lib', 'scripts', 'public/js'];
-const skip = new Set(['public/js/vendor']);
 const files = [];
 async function walk(dir) {
   let entries;
@@ -11,10 +10,8 @@ async function walk(dir) {
   catch (error) { if (error.code === 'ENOENT') return; throw error; }
   for (const entry of entries) {
     const path = resolve(dir, entry.name);
-    const rel = relative(process.cwd(), path).replaceAll('\\\\', '/');
-    if (entry.isDirectory()) {
-      if (!skip.has(rel)) await walk(path);
-    } else if (/\\.(?:m?js|cjs)$/.test(entry.name)) files.push(path);
+    if (entry.isDirectory()) await walk(path);
+    else if (/\.(?:m?js|cjs)$/.test(entry.name)) files.push(path);
   }
 }
 for (const root of roots) await walk(root);
@@ -24,7 +21,7 @@ for (const file of [...new Set(files)].sort()) {
   const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
   if (result.status !== 0) {
     failed = true;
-    process.stderr.write(`\\nSyntax error: ${relative(process.cwd(), file)}\\n${result.stderr || result.stdout}`);
+    process.stderr.write(`\nSyntax error: ${relative(process.cwd(), file)}\n${result.stderr || result.stdout}`);
   }
 }
 if (failed) process.exitCode = 1;
