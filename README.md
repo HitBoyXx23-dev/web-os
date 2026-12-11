@@ -12,6 +12,16 @@ npm start          # http://localhost:8080
 ## Deploy
 Import the repo on **Vercel** and deploy. `vercel.json` serves `public/` and runs the server in `api/` on the same site: the proxy, VM networking, live chat, multiplayer, and image and video generation all use that deployment automatically. There is nothing to paste into Settings.
 
+## Windows 11 in VMBox
+
+**Not supported by the current VM engine yet.** VMBox's built-in v86 engine emulates a 32-bit x86 PC. Windows 11 x64 requires a 64-bit-capable PC emulator, UEFI firmware, a suitable virtual disk controller, and a virtual TPM 2.0 device (or a documented setup path that handles the Windows 11 requirements). Adding a Windows 11 ISO to the existing v86 machine does not make it bootable.
+
+The Ubuntu 24.04 experiment uses container2wasm for a Linux userspace. It is not a general-purpose x86-64 PC emulator and cannot boot Windows installers.
+
+A real Windows 11 VMBox backend needs a separate x86-64 system-emulation path, preferably a maintained WebAssembly build of QEMU with UEFI firmware, disk image support, keyboard/video input, snapshots, and a network adapter. Browser deployment must provide cross-origin isolation (COOP/COEP) if the chosen build requires SharedArrayBuffer. Expect substantial download size and much slower performance than native virtualization. For practical performance, a remote QEMU/KVM host with a browser-based console is the alternative; that requires a server with hardware virtualization and a properly licensed Windows installation.
+
+The custom-image wizard now explicitly explains why a detected Windows 11 x64 ISO cannot boot in v86. Do not label Windows 11 as supported until a real installer has booted, completed setup, restarted from its virtual disk, and passed input, display, storage, and network checks.
+
 ## What's inside
 - **Setup** — the first boot runs a setup wizard: choose your desktop, theme, account and options (proxy, boot menu, desktop icons, tab disguise). Run it again from **Settings → System** or with `setup` in the terminal.
 - **Desktop styles** — pick one in setup or in **Settings → Desktop**: HitBoy (the original desktop), Windows 11, Windows 10, macOS, Ubuntu, GNOME, KDE Plasma, or **Command line**. The command line is text only: it boots with text messages to a `login:` prompt, and no windows, pop-ups or desktop appear (`startx` starts a desktop, `lock`, `logout`, `reboot` and `poweroff` work as on Linux). **Hybrid** mixes the parts freely (top bar, taskbar or dock, launcher, window buttons), with 12 themes (Arch, Ubuntu Yaru, Catppuccin, Nord, Dracula, Gruvbox, Hyprland/Wayland-style glass…), corner radius and transparency. The terminal has `desktops`, `startx` and `theme`.

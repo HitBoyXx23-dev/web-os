@@ -240,7 +240,11 @@ APPS.vm = ALL_APPS.vm = { name: 'VMBox', icon: realIcon('virtualbox'), cat: 'Sys
       const checkImage = p => {
         const note = m.querySelector('.iso-note'); if (!note) return;
         const r = imageArch(FS.bytes(p), p); note.className = 'iso-note small ' + (r.arch === '64' ? 'warn' : 'muted');
-        note.textContent = r.arch === '64' ? `This looks like a 64-bit (x86-64) system${r.label ? ` (“${r.label}”)` : ''}. VMBox emulates a 32-bit PC, so it probably won't boot. Look for a 32-bit download (i386 / i686 / x86), or try a template.`
+        const windows11 = /windows\\s*11|win11/i.test(p + ' ' + r.label);
+        note.textContent = r.arch === '64'
+          ? windows11
+            ? 'Windows 11 is a 64-bit operating system. It cannot boot in the current VMBox v86 engine, which emulates a 32-bit PC. A dedicated x86-64 UEFI virtual machine backend is required; this image will not boot here yet.'
+            : `This looks like a 64-bit (x86-64) system${r.label ? ` (“${r.label}”)` : ''}. VMBox emulates a 32-bit PC, so it probably won't boot. Look for a 32-bit download (i386 / i686 / x86), or use a compatible virtual machine backend.`
           : r.arch === '32' ? `Looks like a 32-bit system${r.label ? ` (“${r.label}”)` : ''} — good. Give it enough memory (most need 256–1024 MB).` : '';
       };
       m.querySelector('[data-a=pick]')?.addEventListener('click', async () => { const p = await FilePicker(win, { mode: 'open', start: FS.isDir('/VMs') ? '/VMs' : '/' }); if (p) { f.path.value = p; f.type.value = guessType(p); checkImage(p); } });
