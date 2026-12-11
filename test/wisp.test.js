@@ -20,7 +20,7 @@ test('Wisp endpoint serves HTTP health and accepts WebSocket upgrades', async t 
   assert.deepEqual(await health.json(), { ok: true });
 
   const socket = new WebSocket(base.replace('http:', 'ws:') + '/api/wisp/');
-  t.after(() => { if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) socket.close(); });
+  t.after(() => { if (socket.readyState !== WebSocket.CLOSED) socket.terminate(); });
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('Wisp WebSocket upgrade timed out.')), 5000);
     socket.once('open', () => { clearTimeout(timer); resolve(); });
