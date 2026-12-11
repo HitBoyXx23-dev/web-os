@@ -13,7 +13,7 @@ const [index, browser, sw, ai, css, os, vercel] = await Promise.all([
 ]);
 
 test('HitBoy Proxy and Scramjet remain distinct active engines', () => {
-  assert.match(browser, /ENGINES: \{ hitboy: 'HitBoy Proxy', scramjet: 'Scramjet' \}/);
+  assert.match(browser, /ENGINES: \{ scramjet: 'Scramjet', hitboy: 'HitBoy Proxy' \}/);
   assert.match(browser, /HitBoyProxy\.encode\(url, BASE\)/);
   assert.match(browser, /this\._sj\.encodeUrl\(url\)/);
   assert.match(sw, /HitBoyProxy\.targetOf\(event\.request\.url, BASE\)/);
