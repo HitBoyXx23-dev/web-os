@@ -9,8 +9,8 @@ importScripts('hitboy/engine.js');
 const { ScramjetServiceWorker } = $scramjetLoadWorker();
 const scramjet = new ScramjetServiceWorker();
 
-const BUILD = 'novaos-v34';
-const CACHE = 'novaos-v34';
+const BUILD = 'novaos-v35';
+const CACHE = 'novaos-v35';
 const BASE = new URL('./', self.location).pathname;
 // Small core needed to boot offline, including the HitBoy rewriter; everything else is cached the first time it's used.
 const SHELL = ['', 'index.html', 'css/os.css', 'css/shells.css', 'manifest.webmanifest',
@@ -22,7 +22,7 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {}));
 });
 self.addEventListener('activate', e => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+  for (const k of await caches.keys()) if (k !== CACHE && k !== SETTINGS) await caches.delete(k);
   await self.clients.claim();
 })()));
 

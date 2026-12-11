@@ -39,3 +39,5 @@
 - The service worker no longer uses BareMux's default `clients.matchAll() -> getPort -> Promise.any()` discovery path, which allowed stale tabs to return invalid ports.
 - On demand, the service worker asks open Web-OS pages for a dedicated MessagePort connected to the named `bare-mux-worker` SharedWorker. The first valid response is wrapped with `new BareMux.BareClient(port)`.
 - A dead service-worker instance can recreate the bridge on the next proxied request. Stale tabs time out independently and do not block a healthy page from responding.
+
+- The direct-port bridge ships as service-worker build `novaos-v35`, forcing clients already on the earlier v34 worker to replace it and reload. The activation cleanup now preserves the separate `hitboy-settings` cache instead of deleting saved proxy preferences.

@@ -44,7 +44,7 @@ const WebProxy = {
     return 'hitboy';
   },
   transport() { return this.TRANSPORTS[OS.cfg.transport] ? OS.cfg.transport : 'hitboy'; },
-  supported() { return location.protocol !== 'file:' && 'serviceWorker' in navigator && self.BareMux && self.HitBoyProxy && self.$scramjetLoadController; },
+  supported() { return location.protocol !== 'file:' && 'serviceWorker' in navigator && typeof SharedWorker !== 'undefined' && typeof WebSocket !== 'undefined' && self.BareMux && self.HitBoyProxy && self.$scramjetLoadController; },
   _auto: null,
   ownWisp() { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + BASE + 'api/wisp/'; },
   wispUrl() { return this._auto || this.ownWisp(); },
