@@ -96,6 +96,30 @@ const HB_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHT
 let hbClient = null;
 let hbClientPending = null;
 
+function pingBareMuxPort(port, timeout = 1500) {
+  const channel = new MessageChannel();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      channel.port1.close();
+      try { port.close(); } catch (e) {}
+      reject(new Error('BareMux SharedWorker did not answer its ping.'));
+    }, timeout);
+    channel.port1.onmessage = event => {
+      clearTimeout(timer);
+      channel.port1.close();
+      if (event.data?.type === 'pong') resolve(true);
+      else reject(new Error('BareMux SharedWorker returned an invalid ping response.'));
+    };
+    channel.port1.start();
+    try { port.postMessage({ message: { type: 'ping' }, port: channel.port2 }, [channel.port2]); }
+    catch (error) {
+      clearTimeout(timer);
+      channel.port1.close();
+      reject(error);
+    }
+  });
+}
+
 // Ask open Web-OS pages for one direct SharedWorker port. Each page transfers a fresh
 // MessagePort from the named SharedWorker; stale tabs simply time out and cannot poison
 // the connection selected from another active page.
@@ -127,8 +151,15 @@ async function hitboyClient() {
       }
     }));
     let port;
-    try { port = await Promise.any(requests); }
-    catch (error) { throw new Error('No active Web-OS tab could provide a BareMux SharedWorker port.', { cause: error }); }
+    try {
+      port = await Promise.any(requests.map(async request => {
+        const candidate = await request;
+        await pingBareMuxPort(candidate);
+        return candidate;
+      }));
+    } catch (error) {
+      throw new Error('No active Web-OS tab could provide a responsive BareMux SharedWorker port.', { cause: error });
+    }
     hbClient = new BareMux.BareClient(port);
     return hbClient;
   })().finally(() => { hbClientPending = null; });

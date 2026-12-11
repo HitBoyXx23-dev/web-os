@@ -41,3 +41,5 @@
 - A dead service-worker instance can recreate the bridge on the next proxied request. Stale tabs time out independently and do not block a healthy page from responding.
 
 - The direct-port bridge ships as service-worker build `novaos-v35`, forcing clients already on the earlier v34 worker to replace it and reload. The activation cleanup now preserves the separate `hitboy-settings` cache instead of deleting saved proxy preferences.
+
+- Before creating a service-worker-side `BareClient`, the direct port is ping-validated with a bounded MessageChannel handshake. Nonresponsive ports are discarded and another active page can supply a fresh one.

@@ -73,3 +73,10 @@ test('proxy startup requires a reachable Wisp relay and has a bounded transport 
   assert.ok(browser.includes("if (!await this.probe(url)) throw new Error"));
   assert.ok(browser.includes('BareMux did not finish initializing within 12 seconds'));
 });
+
+
+test('BareMux ports are ping-validated before constructing the service-worker client', () => {
+  assert.ok(sw.includes('function pingBareMuxPort(port, timeout = 1500)'));
+  assert.ok(sw.includes("event.data?.type === 'pong'"));
+  assert.ok(sw.includes('await pingBareMuxPort(candidate)'));
+});
