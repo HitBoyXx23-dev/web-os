@@ -158,7 +158,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     if (!engine || engineModel !== c.model) {
       if (engine) await engine.unload?.();
       engine = null; engineModel = null;
-      engine = await webllm.CreateMLCEngine(c.model, { initProgressCallback: p => { out.content = \`_\${p.text}_\`; render(); } });
+      engine = await webllm.CreateMLCEngine(c.model, { initProgressCallback: p => { out.content = `_${p.text}_`; render(); } });
       engineModel = c.model;
     }
     if (cancelled) throw new DOMException('Aborted', 'AbortError');
