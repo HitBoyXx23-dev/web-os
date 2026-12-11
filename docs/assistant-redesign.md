@@ -66,3 +66,9 @@
 
 - The service worker now refuses to activate a new build if its complete offline shell cannot be added to the new cache. This leaves the previous active worker and cache available rather than silently replacing them with an incomplete shell.
 - Runtime cache growth is capped at 180 entries. Older entries are evicted first when the cap is exceeded; the dedicated user-settings cache remains separate.
+
+
+## Browser resource and proxy diagnostics
+
+- The browser now pauses and suspends its active page when its OS window is minimized or the containing browser tab becomes hidden. Restoring the window reloads a suspended page. YouTube video/audio sources are detached when suspended to release network and media resources.
+- Settings → Proxy → Run test now probes actual service-worker page routes through both HitBoy Proxy and Scramjet for Discord, YouTube, and Spotify, in addition to the existing YouTube video endpoint and broader transport checks. Engine probes have a 12-second timeout and report the engine and site separately.

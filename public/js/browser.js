@@ -708,11 +708,29 @@ async function proxyTest(out) {
       row('YouTube videos', !!(r.ok && data.video), r.ok && data.video ? `plays in the browser · ${ms} ms` : (data.error || 'no playable video'));
     } catch (e) { row('YouTube videos', false, e.message); }
   }
-  const client = new BareMux.BareClient(BASE + 'baremux/worker.js');
   const blocked = (t, r) => r.status === 403 || r.status === 429 || /Just a moment|cf-chl|blocked by network security|Access Denied/i.test(t);
+  // Exercise the actual service-worker page routes, not just BareMux's raw fetch.
+  // This catches regressions in each engine's URL encoder and fetch handler.
+  const fetchEngineProbe = async (engine, name, url) => {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    const started = performance.now();
+    try {
+      const route = WebProxy.encode(url, engine);
+      const r = await fetch(route, { signal: ctl.signal, headers: { accept: 'text/html' } });
+      const text = await r.text();
+      const ms = Math.round(performance.now() - started);
+      if (blocked(text, r)) row(`${engineName(engine)} · ${name}`, false, `the site blocked this server (HTTP ${r.status})`);
+      else row(`${engineName(engine)} · ${name}`, r.ok && /text\\/html/i.test(r.headers.get('content-type') || ''), `HTTP ${r.status} · ${ms} ms`);
+    } catch (e) { row(`${engineName(engine)} · ${name}`, false, e.name === 'AbortError' ? 'timed out after 12 seconds' : e.message.slice(0, 120)); }
+    finally { clearTimeout(timer); }
+  };
+  await Promise.all(['hitboy', 'scramjet'].flatMap(engine => [
+    ['Discord', 'https://discord.com/'], ['YouTube', 'https://www.youtube.com/'], ['Spotify', 'https://open.spotify.com/'],
+  ].map(([name, url]) => fetchEngineProbe(engine, name, url))));
+  const client = new BareMux.BareClient(BASE + 'baremux/worker.js');
   const tests = [
     ['Google', 'https://www.google.com/'], ['Wikipedia', 'https://en.wikipedia.org/wiki/Main_Page'],
-    ['Discord', 'https://discord.com/'], ['Twitch', 'https://www.twitch.tv/'], ['Poki', 'https://poki.com/'], ['GitHub', 'https://github.com/'],
+    ['Discord', 'https://discord.com/'], ['Spotify', 'https://open.spotify.com/'], ['Twitch', 'https://www.twitch.tv/'], ['Poki', 'https://poki.com/'], ['GitHub', 'https://github.com/'],
     ['Reddit', 'https://www.reddit.com/'], ['TikTok', 'https://www.tiktok.com/'], ['Crunchyroll', 'https://www.crunchyroll.com/'],
   ];
   for (const [name, url, check] of tests) {
