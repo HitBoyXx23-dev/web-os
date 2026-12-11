@@ -94,7 +94,46 @@ const FRAME_GUARD = `<script>(function(){try{var w=window,marks=${JSON.stringify
 
 const HB_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 let hbClient = null;
-function hitboyClient() { return hbClient || (hbClient = new BareMux.BareClient()); }
+let hbClientPending = null;
+
+// Ask open Web-OS pages for one direct SharedWorker port. Each page transfers a fresh
+// MessagePort from the named SharedWorker; stale tabs simply time out and cannot poison
+// the connection selected from another active page.
+async function hitboyClient() {
+  if (hbClient) return hbClient;
+  if (hbClientPending) return hbClientPending;
+  hbClientPending = (async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (!windows.length) throw new Error('Open HitBoy Web-OS in a browser tab before using the proxy.');
+    const requests = windows.map(client => new Promise((resolve, reject) => {
+      const channel = new MessageChannel();
+      const timer = setTimeout(() => {
+        channel.port1.close();
+        reject(new Error('No BareMux bridge response from this tab.'));
+      }, 1800);
+      channel.port1.onmessage = event => {
+        clearTimeout(timer);
+        channel.port1.close();
+        if (event.data?.port) resolve(event.data.port);
+        else reject(new Error(event.data?.error || 'The tab did not provide a valid BareMux port.'));
+      };
+      channel.port1.start();
+      try {
+        client.postMessage({ type: 'hitboy:request-baremux-port' }, [channel.port2]);
+      } catch (error) {
+        clearTimeout(timer);
+        channel.port1.close();
+        reject(error);
+      }
+    }));
+    let port;
+    try { port = await Promise.any(requests); }
+    catch (error) { throw new Error('No active Web-OS tab could provide a BareMux SharedWorker port.', { cause: error }); }
+    hbClient = new BareMux.BareClient(port);
+    return hbClient;
+  })().finally(() => { hbClientPending = null; });
+  return hbClientPending;
+}
 async function hitboyFetch(event) {
   const target = HitBoyProxy.targetOf(event.request.url, BASE);
   if (!target) return new Response('There was an error loading this page.', { status: 400, headers: { 'content-type': 'text/plain; charset=utf-8' } });
@@ -108,7 +147,8 @@ async function hitboyFetch(event) {
   let lastErr;
   for (let attempt = 0; attempt < 6; attempt++) {
     try {
-      const res = await hitboyClient().fetch(target.href, { method: req.method, headers, body, redirect: 'follow' });
+      const client = await hitboyClient();
+      const res = await client.fetch(target.href, { method: req.method, headers, body, redirect: 'follow' });
       const finalURL = res.finalURL || target.href;
       return HitBoyProxy.rewriteResponse(res, finalURL, self.location.origin + BASE, req.destination);
     } catch (err) {

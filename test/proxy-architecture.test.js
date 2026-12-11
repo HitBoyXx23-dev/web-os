@@ -57,3 +57,13 @@ test('Assistant fills the native window body without nested page scrolling', () 
   assert.ok(css.includes('.ai-shell { width: 100%; flex: 1 1 auto;'));
   assert.match(index, /assistant-redesign-4/);
 });
+
+
+test('service worker uses a direct BareMux port bridge instead of all-clients discovery', () => {
+  assert.match(sw, /hitboy:request-baremux-port/);
+  assert.match(sw, /new BareMux\\.BareClient\\(port\\)/);
+  assert.match(sw, /Promise\\.any\\(requests\\)/);
+  assert.equal(sw.includes('new BareMux.BareClient()'), false);
+  assert.match(browser, /new SharedWorker\\(BASE \\+ 'baremux\\/worker\\.js', 'bare-mux-worker'\\)/);
+  assert.match(browser, /reply\\.postMessage\\(\\{ port: bridge\\.port \\}, \\[bridge\\.port\\]\\)/);
+});

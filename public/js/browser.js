@@ -3,6 +3,26 @@
 // Also the App Store catalog.
 const BASE = location.pathname.replace(/[^/]*$/, '');
 
+// The service worker asks an active page for a dedicated port to the shared BareMux worker.
+// This avoids BareMux's default all-clients port discovery, which can be poisoned by stale tabs.
+let hitboyBareMuxBridge = null;
+if ('serviceWorker' in navigator && typeof SharedWorker !== 'undefined') {
+  navigator.serviceWorker.addEventListener('message', event => {
+    if (event.data?.type !== 'hitboy:request-baremux-port') return;
+    const reply = event.ports?.[0];
+    if (!reply) return;
+    try {
+      const bridge = new SharedWorker(BASE + 'baremux/worker.js', 'bare-mux-worker');
+      hitboyBareMuxBridge = bridge;
+      reply.postMessage({ port: bridge.port }, [bridge.port]);
+    } catch (error) {
+      reply.postMessage({ error: error?.message || 'SharedWorker is unavailable.' });
+    } finally {
+      reply.close();
+    }
+  });
+}
+
 const WebProxy = {
   _ready: null, _sj: null, _connection: null,
   ENGINES: { hitboy: 'HitBoy Proxy', scramjet: 'Scramjet' },

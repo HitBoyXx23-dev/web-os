@@ -33,3 +33,9 @@
 - Proxy startup now waits up to 10 seconds for the new root service worker to control the page before setting up BareMux. It verifies that BareMux reports an active transport.
 - The Assistant window body is a flex container with hidden overflow so the redesigned sidebar, chat log, and composer receive the full app viewport rather than relying on an overflowing auto-height body.
 - The unused Ultraviolet npm dependency has been removed. The old `public/uv/` files are retained temporarily for compatibility with tabs still running the previous deployment; the active OS does not import or route them.
+
+
+## Direct BareMux bridge (2026-12-11)
+- The service worker no longer uses BareMux's default `clients.matchAll() -> getPort -> Promise.any()` discovery path, which allowed stale tabs to return invalid ports.
+- On demand, the service worker asks open Web-OS pages for a dedicated MessagePort connected to the named `bare-mux-worker` SharedWorker. The first valid response is wrapped with `new BareMux.BareClient(port)`.
+- A dead service-worker instance can recreate the bridge on the next proxied request. Stale tabs time out independently and do not block a healthy page from responding.
