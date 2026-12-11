@@ -212,7 +212,7 @@ function BrowserApp(body, win, opts = {}) {
     $b('.bm').classList.toggle('on', !!cur && bms.some(b => b.url === cur.url));
   };
   const renderTabs = () => {
-    $b('.tablist').innerHTML = tabs.map((t, i) => `<div class="tab${t === cur ? ' on' : ''}${t.private ? ' private' : ''}${t.loading ? ' loading' : ''}" data-i="${i}" title="${esc(t.title || 'New Tab')}${t.private ? ' (private)' : ''}"><span>${t.private ? 'Private · ' : ''}${esc(t.title || 'New Tab')}</span><button class="tx" data-x="${i}">${glyph('close', 12)}</button></div>`).join('');
+    $b('.tablist').innerHTML = tabs.map((t, i) => `<div class="tab${t === cur ? ' on' : ''}${t.private ? ' private' : ''}${t.loading ? ' loading' : ''}${t.suspended ? ' paused' : ''}" data-i="${i}" title="${esc(t.title || 'New Tab')}${t.private ? ' (private)' : ''}${t.suspended ? ' · paused to save resources' : ''}"><span>${t.private ? 'Private · ' : ''}${esc(t.title || 'New Tab')}</span><button class="tx" data-x="${i}">${glyph('close', 12)}</button></div>`).join('');
     if (cur) WM.setTitle(win, opts.single ? (opts.title || 'Browser') : (cur.title || 'New Tab') + ' — Browser');
   };
   const homeHtml = () => {
@@ -250,7 +250,9 @@ function BrowserApp(body, win, opts = {}) {
         t.frame.onload = null;
         t.frame.remove();
         t.frame = null;
+        t.pausedAnimations = [];
         t.suspended = true;
+        renderTabs();
       } else if (t.url && t.el.querySelector('.ytplay')) {
         t.el.innerHTML = '<div class="notice"><p class="muted">Tab paused to save system resources. Select this tab to resume.</p></div>';
         t.suspended = true;
@@ -425,6 +427,13 @@ function BrowserApp(body, win, opts = {}) {
       t.el.innerHTML = '';
       try {
         await WebProxy.ready();
+        if (t !== cur) {
+          t.loading = false;
+          t.suspended = true;
+          loading(false);
+          renderTabs();
+          return;
+        }
         t.engine = force === 'scramjet' || force === 'hitboy' ? force : WebProxy.engineFor(url);
         src = WebProxy.encode(url, t.engine);
       }
