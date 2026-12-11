@@ -55,5 +55,5 @@ test('service worker migration uses a version handshake and waits for control', 
 test('Assistant fills the native window body without nested page scrolling', () => {
   assert.ok(css.includes('.win > .body:has(> .ai-shell) { display: flex; overflow: hidden;'));
   assert.ok(css.includes('.ai-shell { width: 100%; flex: 1 1 auto;'));
-  assert.match(html, /assistant-redesign-4/);
+  assert.match(index, /assistant-redesign-4/);
 });
