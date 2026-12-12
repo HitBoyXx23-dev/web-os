@@ -314,7 +314,7 @@ const APPS = {
   } },
 
   settings: { name: 'Settings', icon: realIcon('org.gnome.Settings'), cat: 'System', w: 760, h: 540, run(body, win, page = 'desktop') {
-    const pages = { desktop: ['grid', 'Desktop'], appearance: ['paint', 'Appearance'], users: ['user', 'Users'], proxy: ['shield', 'Proxy'], privacy: ['lock', 'Privacy'], system: ['settings', 'System'] };
+    const pages = { desktop: ['grid', 'Desktop'], taskbar: ['panel-bottom', 'Taskbar'], appearance: ['paint', 'Appearance'], users: ['user', 'Users'], proxy: ['shield', 'Proxy'], privacy: ['lock', 'Privacy'], system: ['settings', 'System'] };
     const row = (l, s, ctl) => `<div class="set-row"><div class="l"><span>${l}</span>${s ? `<small>${s}</small>` : ''}</div>${ctl}</div>`;
     const toggleRow = (key, label, description, checked) => `<label class="set-row set-toggle"><div class="l"><span>${label}</span>${description ? `<small>${description}</small>` : ''}</div><input type="checkbox" class="switch" data-toggle="${key}" ${checked ? 'checked' : ''}></label>`;
     const draw = () => {
@@ -331,6 +331,15 @@ const APPS = {
         ${row('Window corners', '', `<input type="range" min="0" max="18" value="${OS.cfg.radius ?? parseInt(getComputedStyle(document.documentElement).getPropertyValue('--win-radius'))}" data-radius style="width:160px">`)}
         ${toggleRow('transparency', 'Transparency and blur', 'Use translucent panels and window backgrounds', OS.cfg.transparency !== false)}
         ${toggleRow('desktopIcons', 'Desktop icons', 'Show shortcuts on the desktop', OS.cfg.desktopIcons !== false)}`;
+      }
+      if (page === 'taskbar') {
+        const bottom = Shell.current().bottom, baseSize = ({ win11: 48, win10: 40, kde: 44 })[bottom] || 48;
+        html = `<h3>Taskbar</h3>
+          ${row('Taskbar style', 'Choose a Windows 11, Windows 10 or KDE taskbar in Desktop settings first.', `<span class="small">${esc(({ win11: 'Windows 11', win10: 'Windows 10', kde: 'KDE Plasma' })[bottom] || 'Floating dock / hidden')}</span>`)}
+          ${row('Size', 'Adjust the taskbar height from compact to spacious.', `<div class="row"><input type="range" min="36" max="64" step="2" value="${Number(c.taskbarSize) || baseSize}" data-taskbar-size><b class="small" data-taskbar-size-label>${Number(c.taskbarSize) || baseSize}px</b></div>`)}
+          ${row('App alignment', 'Position the Start button and pinned apps on Windows 11 taskbars.', `<select data-taskbar-align><option value="left" ${(c.taskbarAlign || 'center') === 'left' ? 'selected' : ''}>Left</option><option value="center" ${(c.taskbarAlign || 'center') === 'center' ? 'selected' : ''}>Center</option><option value="right" ${(c.taskbarAlign || 'center') === 'right' ? 'selected' : ''}>Right</option></select>`)}
+          ${toggleRow('taskbarAutoHide', 'Automatically hide taskbar', 'Slide the taskbar out of the way until you move the pointer to the bottom edge.', c.taskbarAutoHide === true)}
+          ${toggleRow('taskbarLabels', 'Show window labels', 'Show app names beside running app icons where the taskbar supports it.', c.taskbarLabels === true)}`;
       }
       if (page === 'appearance') html = `<h3>Appearance</h3>
         ${row('Theme', 'Applies to windows, menus and the taskbar', `<div class="seg">${['dark', 'light'].map(t => `<button data-theme="${t}" class="${(c.theme || 'dark') === t ? 'on' : ''}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>`)}
@@ -401,9 +410,17 @@ const APPS = {
       if (e.target.dataset.part) { Shell.customize({ [e.target.dataset.part]: e.target.value }); draw(); }
       if (e.target.dataset.toggle) { OS.set({ [e.target.dataset.toggle]: e.target.checked }); Shell.apply(); }
       if (e.target.dataset.toggle === 'adblock') WebProxy.syncAdblock();
+      if (e.target.dataset.taskbarAlign) { OS.set({ taskbarAlign: e.target.value }); Shell.apply(); }
       if (e.target.classList.contains('se')) OS.set({ search: e.target.value });
     };
-    body.oninput = e => { if (e.target.dataset.radius !== undefined) { OS.set({ radius: +e.target.value }); Shell.apply(); } };
+    body.oninput = e => {
+      if (e.target.dataset.radius !== undefined) { OS.set({ radius: +e.target.value }); Shell.apply(); }
+      if (e.target.dataset.taskbarSize !== undefined) {
+        const size = Math.max(36, Math.min(64, +e.target.value || 48));
+        OS.set({ taskbarSize: size }); Shell.apply();
+        const label = body.querySelector('[data-taskbar-size-label]'); if (label) label.textContent = size + 'px';
+      }
+    };
     draw();
   } },
 
