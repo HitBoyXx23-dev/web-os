@@ -214,3 +214,14 @@ test('Proxied iframe navigations receive COEP and the browser grants cross-origi
   assert.match(browser, /encrypted-media; cross-origin-isolated/);
   assert.match(sw, /h\.set\('Cross-Origin-Embedder-Policy', 'credentialless'\)/);
 });
+
+test('Embedded browser fullscreen removes zoom transforms and fills the viewport', () => {
+  assert.match(css, /\.page-zoom iframe:fullscreen/);
+  assert.match(css, /width: 100vw !important/);
+  assert.match(css, /height: 100dvh !important/);
+  assert.match(css, /transform: none !important/);
+  assert.match(browser, /document\.addEventListener\('fullscreenchange', onBrowserFullscreenChange\)/);
+  assert.match(browser, /browser-game-fullscreen/);
+  assert.match(index, /browser\.js\?v=proxy-stack-v11/);
+  assert.match(index, /css\/os\.css\?v=browser-fullscreen-1/);
+});
