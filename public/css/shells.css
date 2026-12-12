@@ -35,7 +35,10 @@
 #dock[data-kind=dock-left] .dock-item::after { bottom: auto; top: 50%; left: calc(100% + 10px); transform: translateY(-50%); }
 
 /* ---------- taskbars ---------- */
-#taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--wa-bottom, 48px); z-index: 9000; display: flex; align-items: center; color: var(--text); }
+#taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--taskbar-height, 48px); z-index: 9000; display: flex; align-items: center; color: var(--text); transition: transform .2s ease; }
+#taskbar.auto-hide { transform: translateY(calc(100% - 4px)); }
+#taskbar.auto-hide:hover, #taskbar.auto-hide:focus-within { transform: translateY(0); }
+#taskbar .tk-btn, #taskbar .tk-item { height: calc(var(--taskbar-height, 48px) - 8px); }
 #taskbar .tk-btn { border: 0; background: none; height: 40px; min-width: 40px; padding: 0 8px; border-radius: 4px; color: inherit; gap: 6px; }
 #taskbar .tk-btn:hover, #taskbar .tk-item:hover { background: var(--hover); }
 #taskbar .tk-main { display: flex; align-items: center; gap: 2px; height: 100%; }
@@ -48,6 +51,8 @@
 #taskbar[data-kind=win11] { background: rgba(28, 28, 28, .82); backdrop-filter: blur(30px) saturate(1.6); border-top: 1px solid rgba(255, 255, 255, .08); }
 :root[data-theme=light] #taskbar[data-kind=win11] { background: rgba(243, 243, 243, .85); border-top-color: rgba(0, 0, 0, .08); }
 #taskbar[data-kind=win11] .tk-main { position: absolute; left: 50%; transform: translateX(-50%); }
+#taskbar[data-kind=win11][data-align=left] .tk-main { left: 12px; transform: none; }
+#taskbar[data-kind=win11][data-align=right] .tk-main { left: auto; right: 112px; transform: none; }
 #taskbar[data-kind=win11] .tk-item::after { content: ''; position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); width: 0; height: 3px; border-radius: 2px; background: var(--text-3); transition: width .15s var(--ease); }
 #taskbar[data-kind=win11] .tk-item.open::after { width: 6px; }
 #taskbar[data-kind=win11] .tk-item.focused { background: var(--hover); }
