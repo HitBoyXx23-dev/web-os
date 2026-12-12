@@ -88,30 +88,6 @@ const WebProxy = {
     for (const db of ['$scramjet', '__op']) await new Promise(res => { const r = indexedDB.deleteDatabase(db); r.onsuccess = r.onerror = r.onblocked = res; });
     try { localStorage.removeItem('novaos.pxSites'); } catch (e) {}
   },
-  pingBareMux(conn, timeout = 3000) {
-    const port = conn?.worker?.port;
-    if (!(port instanceof MessagePort)) return Promise.reject(new Error('BareMux did not expose its SharedWorker message port.'));
-    const channel = new MessageChannel();
-    return new Promise((resolve, reject) => {
-      const finish = error => {
-        clearTimeout(timer);
-        channel.port1.close();
-        try { channel.port2.close(); } catch (e) {}
-        error ? reject(error) : resolve(true);
-      };
-      const timer = setTimeout(() => finish(new Error('The BareMux SharedWorker did not answer its ping. Check that /baremux/worker.js is reachable and allowed to run.')), timeout);
-      channel.port1.onmessage = event => {
-        if (event.data?.type === 'pong') finish();
-        else finish(new Error('The BareMux SharedWorker returned an invalid ping response.'));
-      };
-      channel.port1.start();
-      try {
-        port.start?.();
-        port.postMessage({ message: { type: 'ping' }, port: channel.port2 }, [channel.port2]);
-      }
-      catch (error) { finish(error); }
-    });
-  },
   setTransport() {
     const key = this.transport() + '|' + this.ownWisp();
     if (this._transportKey === key) return Promise.resolve();
@@ -137,7 +113,8 @@ const WebProxy = {
       const conn = this._connection || (this._connection = new BareMux.BareMuxConnection(workerUrl));
       // Verify the worker itself before asking it to import a transport. This separates
       // SharedWorker startup failures from slow or failed transport-module loading.
-      await this.pingBareMux(conn);
+      // BareMux's own sendMessage performs its ping and reconnect handling.
+      await conn.getTransport();
       const setup = (async () => {
         // HitBoy Proxy transport: libcurl.js first, Epoxy automatically for sites that fail there.
         if (this.transport() === 'hitboy') await conn.setTransport(BASE + 'hitboy/transport.mjs', [{ wisp: this.wispUrl() }]);
