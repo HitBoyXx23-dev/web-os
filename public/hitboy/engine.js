@@ -205,12 +205,19 @@
     } catch (e) {}
     try {
       if (window.BareMux && BareMux.BareClient) {
+        // Use one client per proxied document and connect directly to the already-configured
+        // named SharedWorker. BareMux's no-argument constructor invokes service-worker
+        // clients.matchAll discovery, which can loop forever on stale or uncontrolled tabs.
+        var hbSocketClient = null;
         var RealWS = window.WebSocket;
         var HBWS = function (url, protocols) {
           var abs;
           try { abs = new URL(url, pageUrl).href; } catch (e) { return new RealWS(url, protocols); }
           if (!/^wss?:/i.test(abs)) return new RealWS(url, protocols);
-          try { return new BareMux.BareClient().createWebSocket(abs, protocols); }
+          try {
+            hbSocketClient = hbSocketClient || new BareMux.BareClient(originBase + 'baremux/worker.js');
+            return hbSocketClient.createWebSocket(abs, protocols);
+          }
           catch (e) { return new RealWS(url, protocols); }
         };
         HBWS.CONNECTING = 0; HBWS.OPEN = 1; HBWS.CLOSING = 2; HBWS.CLOSED = 3;
