@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [index, browser, sw, ai, css, os, vercel, shells, engine, worker] = await Promise.all([
+const [index, browser, sw, ai, css, os, vercel, shells, engine, worker, transport, apps] = await Promise.all([
   readFile(new URL('../public/index.html', import.meta.url), 'utf8'),
   readFile(new URL('../public/js/browser.js', import.meta.url), 'utf8'),
   readFile(new URL('../public/sw.js', import.meta.url), 'utf8'),
@@ -13,6 +13,8 @@ const [index, browser, sw, ai, css, os, vercel, shells, engine, worker] = await 
   readFile(new URL('../public/js/shells.js', import.meta.url), 'utf8'),
   readFile(new URL('../public/hitboy/engine.js', import.meta.url), 'utf8'),
   readFile(new URL('../public/baremux/worker.js', import.meta.url), 'utf8'),
+  readFile(new URL('../public/hitboy/transport.mjs', import.meta.url), 'utf8'),
+  readFile(new URL('../public/js/apps.js', import.meta.url), 'utf8'),
 ]);
 
 test('HitBoy Proxy and Scramjet remain distinct active engines', () => {
@@ -51,7 +53,7 @@ test('Assistant redesign is loaded with a cache-busted URL and registered as an 
 
 
 test('service worker migration uses a version handshake and waits for control', () => {
-  assert.match(sw, /const BUILD = 'novaos-v50'/);
+  assert.match(sw, /const BUILD = 'novaos-v51'/);
   assert.match(sw, /hitboy:version/);
   assert.match(os, /hitboyWorkerVersion/);
   assert.ok(os.includes('novaos.sw-migration.'));
@@ -151,7 +153,7 @@ test('browser iframe installs a parent-side right-click guard after load', () =>
 });
 
 test('BareMux SharedWorker explicitly starts its connect port and page preflights ping', () => {
-  assert.match(browser, /baremux\/worker\.js\?v=hb-baremux-ping-1/);
+  assert.match(browser, /baremux\/worker\.js\?v=hb-baremux-ping-2/);
   assert.match(browser, /connection\.getInnerPort\(\)/);
   assert.match(browser, /port\.postMessage\(\{ message: \{ type: 'ping' \}, port: channel\.port2 \}/);
   assert.match(browser, /did not answer its ping/);
@@ -163,8 +165,8 @@ test('BareMux native sendMessage handshake runs before transport initialization'
   assert.ok(browser.includes('await conn.getTransport()'));
   assert.equal(browser.includes('pingBareMux(conn'), false);
   assert.ok(browser.includes('The BareMux worker responded, but transport setup did not finish'));
-  assert.ok(index.includes('js/browser.js?v=proxy-baremux-ping-7'));
-  assert.ok(sw.includes("const BUILD = 'novaos-v50'"));
+  assert.ok(index.includes('js/browser.js?v=proxy-stack-v8'));
+  assert.ok(sw.includes("const BUILD = 'novaos-v51'"));
 });
 
 
@@ -178,8 +180,29 @@ test('Assistant is removed from persisted pins without changing the original tas
 test('BareMux worker asset is checked before SharedWorker initialization and cache is refreshed', () => {
   assert.match(browser, /fetch\(workerUrl, \{ cache: 'no-store'/);
   assert.match(browser, /BareMux worker script is unavailable at/);
-  assert.match(index, /browser\.js\?v=proxy-baremux-ping-7/);
+  assert.match(index, /browser\.js\?v=proxy-stack-v8/);
   assert.match(index, /shells\.js\?v=taskbar-cleanup-1/);
   assert.match(index, /os\.js\?v=taskbar-cleanup-1/);
-  assert.match(sw, /const BUILD = 'novaos-v50'/);
+  assert.match(sw, /const BUILD = 'novaos-v51'/);
+});
+
+test('Vercel serves COOP and COEP headers across the whole Web-OS origin', () => {
+  const config = JSON.parse(vercel);
+  const globalHeaders = config.headers.find(rule => rule.source === '/(.*)').headers;
+  assert.ok(globalHeaders.some(h => h.key === 'Cross-Origin-Opener-Policy' && h.value === 'same-origin'));
+  assert.ok(globalHeaders.some(h => h.key === 'Cross-Origin-Embedder-Policy' && h.value === 'require-corp'));
+  assert.match(sw, /if \(req\.mode !== 'navigate' \|\| res\.type === 'opaque'\) return res/);
+});
+test('HitBoy transport retries failed WebSocket connects through Epoxy', () => {
+  assert.match(transport, /this\.primary\.connect\(/);
+  assert.match(transport, /this\.backupReady\(\)/);
+  assert.match(transport, /this\.backup\.connect\(/);
+});
+test('Taskbar settings expose size, alignment, auto-hide and labels', () => {
+  assert.match(apps, /taskbar: \['panel-bottom', 'Taskbar'\]/);
+  assert.match(apps, /data-taskbar-size/);
+  assert.match(apps, /data-taskbar-align/);
+  assert.match(apps, /taskbarAutoHide/);
+  assert.match(shells, /data-align/);
+  assert.match(css, /#taskbar\.auto-hide/);
 });
