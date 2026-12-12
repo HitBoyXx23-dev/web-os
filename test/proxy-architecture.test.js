@@ -44,7 +44,7 @@ test('HitBoy keeps its BareMux connection alive', () => {
 
 test('Assistant redesign is loaded with a cache-busted URL and registered as an app', () => {
   assert.match(index, /js\/ai\.js\?v=assistant-redesign-5/);
-  assert.match(index, /css\/os\.css\?v=browser-fullscreen-2/);
+  assert.match(index, /css\/os\.css\?v=browser-fullscreen-3/);
   assert.match(ai, /APPS\.assistant = ALL_APPS\.assistant/);
   assert.match(css, /\.ai-shell/);
   assert.match(os, /const DEFAULT_DOCK = \['browser', 'files', 'terminal', 'games', 'vm', 'store', 'settings'\]/);
@@ -226,6 +226,7 @@ test('Embedded browser fullscreen removes zoom transforms and fills the viewport
   assert.match(css, /\.win\.browser-game-fullscreen > \.titlebar/);
   assert.match(css, /\.browser-game-fullscreen \.toolbar/);
   assert.match(css, /\.browser-game-fullscreen \.tabs/);
+  assert.match(css, /iframe:fullscreen,[\\s\\S]*?position: fixed !important/);
   assert.match(index, /browser\.js\?v=proxy-stack-v13/);
-  assert.match(index, /css\/os\.css\?v=browser-fullscreen-2/);
+  assert.match(index, /css\/os\.css\?v=browser-fullscreen-3/);
 });
