@@ -924,3 +924,29 @@ select option { background: var(--surface-2); color: var(--text); }
 .ss-items button.owned { border-color: #22c55e; background: rgba(34, 197, 94, .15); }
 .ss-items button.owned span { color: #4ade80; }
 .ss-items button:disabled:not(.owned) { opacity: .5; }
+
+
+/* Native fullscreen for sites and games embedded in Browser.
+   The normal page zoom transform creates letterboxing when the iframe enters
+   the fullscreen top layer, so fullscreen must own the complete viewport. */
+.page-zoom iframe:fullscreen,
+.page-zoom iframe:-webkit-full-screen {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+  transform-origin: center !important;
+  background: #000 !important;
+  z-index: 2147483647 !important;
+}
+.page-zoom iframe:fullscreen::backdrop,
+.page-zoom iframe:-webkit-full-screen::backdrop {
+  background: #000;
+}
