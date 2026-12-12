@@ -584,7 +584,7 @@ function BrowserApp(body, win, opts = {}) {
     if (!retry) t.retried = false;
     if (force !== 'ytpage') { t.ytCtl?.abort(); t.ytCtl = null; }
     if (force === 'page' || force === 'ytpage') t.pageWanted = true; else t.pageWanted = false;
-    const vid = force === 'page' || force === 'ytpage' || force === 'direct' || force === 'file' ? null : youtubeId(url);
+    const vid = ['page', 'ytpage', 'direct', 'file', 'hitboy', 'scramjet'].includes(force) ? null : youtubeId(url);
     if (vid) return openYouTube(t, url, vid);
     const direct = force === 'direct' || !proxyOn(); t.direct = direct;
     t.url = url; t.title = hostOf(url);
