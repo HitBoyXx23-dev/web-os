@@ -148,6 +148,17 @@ test('proxied pages suppress native right-click menus inside browser iframes', (
   assert.match(sw, /addEventListener\("contextmenu",function\(e\)\{e\.preventDefault\(\);\},true\)/);
 });
 
+test('BareMux ping starts the transferred SharedWorker port before probing', () => {
+  assert.match(browser, /port\.start\?\.\(\)/);
+  assert.match(browser, /bridge\.port\.start\(\)/);
+});
+
+test('HitBoy WebSocket proxy reuses a direct SharedWorker BareMux client', () => {
+  const engine = require('node:fs').readFileSync(new URL('../public/hitboy/engine.js', import.meta.url), 'utf8');
+  assert.match(engine, /new BareMux\.BareClient\(originBase \+ 'baremux\/worker\.js'\)/);
+  assert.match(engine, /var hbSocketClient = null/);
+});
+
 test('BareMux bridge joins the exact SharedWorker instance used by BareMux v2', () => {
   assert.ok(browser.includes("new SharedWorker(BASE + 'baremux/worker.js', 'bare-mux-worker')"));
   assert.match(browser, /Keep the reply channel open until the transferred port is delivered/);
