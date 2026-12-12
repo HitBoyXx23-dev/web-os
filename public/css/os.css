@@ -950,3 +950,72 @@ select option { background: var(--surface-2); color: var(--text); }
 .page-zoom iframe:-webkit-full-screen::backdrop {
   background: #000;
 }
+
+
+/* Game fullscreen mode: let the embedded page occupy the complete OS window
+   and remove every piece of browser/desktop chrome while it is active. */
+.win.browser-game-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  z-index: 2147483647 !important;
+  animation: none !important;
+}
+.win.browser-game-fullscreen > .titlebar,
+.win.browser-game-fullscreen > .resize,
+.win.browser-game-fullscreen > .shield {
+  display: none !important;
+}
+.win.browser-game-fullscreen > .body {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+.win.browser-game-fullscreen .browser,
+.win.browser-game-fullscreen .pages,
+.win.browser-game-fullscreen .page,
+.win.browser-game-fullscreen .page-zoom {
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+.win.browser-game-fullscreen .tabs,
+.win.browser-game-fullscreen .toolbar,
+.win.browser-game-fullscreen .loadbar,
+.win.browser-game-fullscreen .bmbar {
+  display: none !important;
+}
+.win.browser-game-fullscreen .pages {
+  position: absolute !important;
+  inset: 0 !important;
+}
+.win.browser-game-fullscreen .page-zoom iframe,
+.win.browser-game-fullscreen .page-zoom iframe:fullscreen,
+.win.browser-game-fullscreen .page-zoom iframe:-webkit-full-screen {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+  background: #000 !important;
+}
