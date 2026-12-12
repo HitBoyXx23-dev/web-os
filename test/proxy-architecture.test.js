@@ -191,7 +191,7 @@ test('Vercel serves COOP and COEP headers across the whole Web-OS origin', () =>
   const config = JSON.parse(vercel);
   const globalHeaders = config.headers.find(rule => rule.source === '/(.*)').headers;
   assert.ok(globalHeaders.some(h => h.key === 'Cross-Origin-Opener-Policy' && h.value === 'same-origin'));
-  assert.ok(globalHeaders.some(h => h.key === 'Cross-Origin-Embedder-Policy' && h.value === 'require-corp'));
+  assert.ok(globalHeaders.some(h => h.key === 'Cross-Origin-Embedder-Policy' && h.value === 'credentialless'));
   assert.match(sw, /if \(req\.mode !== 'navigate' \|\| res\.type === 'opaque'\) return res/);
 });
 test('HitBoy transport retries failed WebSocket connects through Epoxy', () => {
