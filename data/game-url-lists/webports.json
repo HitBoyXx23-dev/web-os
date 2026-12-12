@@ -148,5 +148,10 @@
     "cat": "Webports",
     "name": "Genizy Web Port Collection",
     "url": "https://github.com/genizy/web-port"
+  },
+  {
+    "cat": "Webports",
+    "name": "Geometry Dash (WASM)",
+    "url": "https://yoylecakefake.github.io/geometrydash/"
   }
 ]
