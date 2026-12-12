@@ -717,13 +717,24 @@ function BrowserApp(body, win, opts = {}) {
   win.el.addEventListener('mousedown', () => body.focus({ preventScroll: true }));
   win.onMinimize = () => { if (cur) { pauseTabWork(cur); suspendTab(cur, true); } };
   win.onRestore = () => { if (cur?.suspended) resumeTab(cur); };
+  // Games request fullscreen from inside their iframe. The browser's document
+  // promotes that iframe to the fullscreen top layer; track it so window chrome
+  // and zoom controls can stay out of the way and restore cleanly on Escape.
+  const onBrowserFullscreenChange = () => {
+    const active = document.fullscreenElement;
+    const gameTab = tabs.find(t => t.frame && (active === t.frame || t.frame.contains(active)));
+    win.el.classList.toggle('browser-game-fullscreen', !!gameTab);
+    for (const t of tabs) t.el?.classList.toggle('game-fullscreen', t === gameTab);
+  };
+  document.addEventListener('fullscreenchange', onBrowserFullscreenChange);
+  document.addEventListener('webkitfullscreenchange', onBrowserFullscreenChange);
   const onDocumentVisibility = () => {
     if (document.hidden) { if (cur) { pauseTabWork(cur); suspendTab(cur, true); } }
     else if (cur?.suspended) resumeTab(cur);
   };
   document.addEventListener('visibilitychange', onDocumentVisibility);
   win.cleanup.push(() => {
-    document.removeEventListener('visibilitychange', onDocumentVisibility);
+    document.removeEventListener('visibilitychange', onDocumentVisibility);\n    document.removeEventListener('fullscreenchange', onBrowserFullscreenChange);\n    document.removeEventListener('webkitfullscreenchange', onBrowserFullscreenChange);
     for (const t of tabs) {
       clearTimeout(t.suspendTimer);
       t.ytCtl?.abort();
