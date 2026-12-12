@@ -734,7 +734,9 @@ function BrowserApp(body, win, opts = {}) {
   };
   document.addEventListener('visibilitychange', onDocumentVisibility);
   win.cleanup.push(() => {
-    document.removeEventListener('visibilitychange', onDocumentVisibility);\n    document.removeEventListener('fullscreenchange', onBrowserFullscreenChange);\n    document.removeEventListener('webkitfullscreenchange', onBrowserFullscreenChange);
+    document.removeEventListener('visibilitychange', onDocumentVisibility);
+    document.removeEventListener('fullscreenchange', onBrowserFullscreenChange);
+    document.removeEventListener('webkitfullscreenchange', onBrowserFullscreenChange);
     for (const t of tabs) {
       clearTimeout(t.suspendTimer);
       t.ytCtl?.abort();
