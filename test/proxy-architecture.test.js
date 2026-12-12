@@ -44,7 +44,7 @@ test('HitBoy keeps its BareMux connection alive', () => {
 
 test('Assistant redesign is loaded with a cache-busted URL and registered as an app', () => {
   assert.match(index, /js\/ai\.js\?v=assistant-redesign-5/);
-  assert.match(index, /css\/os\.css\?v=assistant-redesign-5/);
+  assert.match(index, /css\/os\.css\?v=taskbar-controls-1/);
   assert.match(ai, /APPS\.assistant = ALL_APPS\.assistant/);
   assert.match(css, /\.ai-shell/);
   assert.match(os, /const DEFAULT_DOCK = \['browser', 'files', 'terminal', 'games', 'vm', 'store', 'settings'\]/);
@@ -204,6 +204,6 @@ test('Taskbar settings expose size, alignment, auto-hide and labels', () => {
   assert.match(apps, /data-taskbar-size/);
   assert.match(apps, /data-taskbar-align/);
   assert.match(apps, /taskbarAutoHide/);
-  assert.match(shells, /data-align/);
+  assert.match(shells, /dataset\.align/);
   assert.match(shellCss, /#taskbar\.auto-hide/);
 });
