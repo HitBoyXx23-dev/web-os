@@ -54,7 +54,7 @@ test('Assistant redesign is loaded with a cache-busted URL and registered as an 
 
 
 test('service worker migration uses a version handshake and waits for control', () => {
-  assert.match(sw, /const BUILD = 'novaos-v51'/);
+  assert.match(sw, /const BUILD = 'novaos-v52'/);
   assert.match(sw, /hitboy:version/);
   assert.match(os, /hitboyWorkerVersion/);
   assert.ok(os.includes('novaos.sw-migration.'));
@@ -167,7 +167,7 @@ test('BareMux native sendMessage handshake runs before transport initialization'
   assert.equal(browser.includes('pingBareMux(conn'), false);
   assert.ok(browser.includes('The BareMux worker responded, but transport setup did not finish'));
   assert.ok(index.includes('js/browser.js?v=proxy-stack-v9'));
-  assert.ok(sw.includes("const BUILD = 'novaos-v51'"));
+  assert.ok(sw.includes("const BUILD = 'novaos-v52'"));
 });
 
 
@@ -184,7 +184,7 @@ test('BareMux worker asset is checked before SharedWorker initialization and cac
   assert.match(index, /browser\.js\?v=proxy-stack-v9/);
   assert.match(index, /shells\.js\?v=taskbar-controls-1/);
   assert.match(index, /os\.js\?v=taskbar-controls-1/);
-  assert.match(sw, /const BUILD = 'novaos-v51'/);
+  assert.match(sw, /const BUILD = 'novaos-v52'/);
 });
 
 test('Vercel serves COOP and COEP headers across the whole Web-OS origin', () => {
