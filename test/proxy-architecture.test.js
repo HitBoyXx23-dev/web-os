@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [index, browser, sw, ai, css, os, vercel, shells, engine, worker, transport, apps] = await Promise.all([
+const [index, browser, sw, ai, css, os, vercel, shells, engine, worker, transport, apps, shellCss] = await Promise.all([
   readFile(new URL('../public/index.html', import.meta.url), 'utf8'),
   readFile(new URL('../public/js/browser.js', import.meta.url), 'utf8'),
   readFile(new URL('../public/sw.js', import.meta.url), 'utf8'),
@@ -15,6 +15,7 @@ const [index, browser, sw, ai, css, os, vercel, shells, engine, worker, transpor
   readFile(new URL('../public/baremux/worker.js', import.meta.url), 'utf8'),
   readFile(new URL('../public/hitboy/transport.mjs', import.meta.url), 'utf8'),
   readFile(new URL('../public/js/apps.js', import.meta.url), 'utf8'),
+  readFile(new URL('../public/css/shells.css', import.meta.url), 'utf8'),
 ]);
 
 test('HitBoy Proxy and Scramjet remain distinct active engines', () => {
@@ -204,5 +205,5 @@ test('Taskbar settings expose size, alignment, auto-hide and labels', () => {
   assert.match(apps, /data-taskbar-align/);
   assert.match(apps, /taskbarAutoHide/);
   assert.match(shells, /data-align/);
-  assert.match(css, /#taskbar\.auto-hide/);
+  assert.match(shellCss, /#taskbar\.auto-hide/);
 });
