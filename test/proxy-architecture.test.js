@@ -44,7 +44,7 @@ test('HitBoy keeps its BareMux connection alive', () => {
 
 test('Assistant redesign is loaded with a cache-busted URL and registered as an app', () => {
   assert.match(index, /js\/ai\.js\?v=assistant-redesign-5/);
-  assert.match(index, /css\/os\.css\?v=browser-fullscreen-4/);
+  assert.match(index, /css\/os\.css\?v=browser-fullscreen-5/);
   assert.match(ai, /APPS\.assistant = ALL_APPS\.assistant/);
   assert.match(css, /\.ai-shell/);
   assert.match(os, /const DEFAULT_DOCK = \['browser', 'files', 'terminal', 'games', 'vm', 'store', 'settings'\]/);
@@ -166,7 +166,7 @@ test('BareMux native sendMessage handshake runs before transport initialization'
   assert.ok(browser.includes('await conn.getTransport()'));
   assert.equal(browser.includes('pingBareMux(conn'), false);
   assert.ok(browser.includes('The BareMux worker responded, but transport setup did not finish'));
-  assert.ok(index.includes('js/browser.js?v=proxy-stack-v16'));
+  assert.ok(index.includes('js/browser.js?v=proxy-stack-v17'));
   assert.ok(sw.includes("const BUILD = 'novaos-v54'"));
 });
 
@@ -181,7 +181,7 @@ test('Assistant is removed from persisted pins without changing the original tas
 test('BareMux worker asset is checked before SharedWorker initialization and cache is refreshed', () => {
   assert.match(browser, /fetch\(workerUrl, \{ cache: 'no-store'/);
   assert.match(browser, /BareMux worker script is unavailable at/);
-  assert.match(index, /browser\.js\?v=proxy-stack-v16/);
+  assert.match(index, /browser\.js\?v=proxy-stack-v17/);
   assert.match(index, /shells\.js\?v=taskbar-controls-1/);
   assert.match(index, /os\.js\?v=taskbar-controls-1/);
   assert.match(sw, /const BUILD = 'novaos-v54'/);
@@ -228,8 +228,8 @@ test('Embedded browser fullscreen removes zoom transforms and fills the viewport
   assert.match(css, /\.browser-game-fullscreen \.toolbar/);
   assert.match(css, /\.browser-game-fullscreen \.tabs/);
   assert.match(css, /iframe:fullscreen,[\s\S]*?position: fixed !important/);
-  assert.match(index, /browser\.js\?v=proxy-stack-v16/);
-  assert.match(index, /css\/os\.css\?v=browser-fullscreen-4/);
+  assert.match(index, /browser\.js\?v=proxy-stack-v17/);
+  assert.match(index, /css\/os\.css\?v=browser-fullscreen-5/);
 });
 
 
@@ -250,6 +250,8 @@ test('Proxy engine and transport settings reload the active browser tab in place
 
 test('Proxy pages show recovery controls instead of leaving a blank white iframe', () => {
   assert.match(browser, /site returned a blank page/);
+  assert.match(browser, /browser-loading/);
+  assert.match(css, /\.browser-loading/);
   assert.match(browser, /t\.loadTimer = !direct/);
   assert.match(css, /\.page iframe[^}]*background: #0b0d12/);
 });
