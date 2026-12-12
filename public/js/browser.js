@@ -3,28 +3,7 @@
 // Also the App Store catalog.
 const BASE = location.pathname.replace(/[^/]*$/, '');
 
-// The service worker asks an active page for a dedicated port to the shared BareMux worker.
-// This avoids BareMux's default all-clients port discovery, which can be poisoned by stale tabs.
-let hitboyBareMuxBridge = null;
-if ('serviceWorker' in navigator && typeof SharedWorker !== 'undefined') {
-  navigator.serviceWorker.addEventListener('message', event => {
-    if (event.data?.type !== 'hitboy:request-baremux-port') return;
-    const reply = event.ports?.[0];
-    if (!reply) return;
-    try {
-      // BareMux v2 uses the fixed "bare-mux-worker" name internally. The bridge
-      // must join that exact SharedWorker instance or it will have no configured transport.
-      const bridge = new SharedWorker(BASE + 'baremux/worker.js', 'bare-mux-worker');
-      bridge.port.start();
-      hitboyBareMuxBridge = bridge;
-      reply.postMessage({ port: bridge.port }, [bridge.port]);
-      // Keep the reply channel open until the transferred port is delivered.
-    } catch (error) {
-      reply.postMessage({ error: error?.message || 'SharedWorker is unavailable.' });
-    }
-  });
-}
-
+// BareMuxConnection registers BareMux's official getPort responder for Scramjet's service worker.
 const WebProxy = {
   _ready: null, _sj: null, _connection: null, _transportKey: null, _transportPending: null,
   ENGINES: { scramjet: 'Scramjet', hitboy: 'HitBoy Proxy' },
@@ -82,8 +61,19 @@ const WebProxy = {
       await navigator.serviceWorker.ready;
       if (!navigator.serviceWorker.controller) {
         await new Promise((resolve, reject) => {
-          const timer = setTimeout(() => reject(new Error('The updated HitBoy service worker did not take control. Reload the page and try again.')), 10000);
-          navigator.serviceWorker.addEventListener('controllerchange', () => { clearTimeout(timer); resolve(); }, { once: true });
+          let settled = false;
+          const finish = error => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            navigator.serviceWorker.removeEventListener('controllerchange', onChange);
+            error ? reject(error) : resolve();
+          };
+          const onChange = () => { if (navigator.serviceWorker.controller) finish(); };
+          const timer = setTimeout(() => finish(new Error('The updated HitBoy service worker did not take control. Check the active registration and reload the page.')), 15000);
+          navigator.serviceWorker.addEventListener('controllerchange', onChange);
+          // controllerchange may fire between the initial check and listener registration.
+          onChange();
         });
       }
       if (!navigator.serviceWorker.controller) throw new Error('Proxy worker is not controlling this page.');
