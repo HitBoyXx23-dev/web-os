@@ -181,8 +181,8 @@ test('BareMux worker asset is checked before SharedWorker initialization and cac
   assert.match(browser, /fetch\(workerUrl, \{ cache: 'no-store'/);
   assert.match(browser, /BareMux worker script is unavailable at/);
   assert.match(index, /browser\.js\?v=proxy-stack-v8/);
-  assert.match(index, /shells\.js\?v=taskbar-cleanup-1/);
-  assert.match(index, /os\.js\?v=taskbar-cleanup-1/);
+  assert.match(index, /shells\.js\?v=taskbar-controls-1/);
+  assert.match(index, /os\.js\?v=taskbar-controls-1/);
   assert.match(sw, /const BUILD = 'novaos-v51'/);
 });
 
