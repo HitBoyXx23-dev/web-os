@@ -15,6 +15,7 @@ if ('serviceWorker' in navigator && typeof SharedWorker !== 'undefined') {
       // BareMux v2 uses the fixed "bare-mux-worker" name internally. The bridge
       // must join that exact SharedWorker instance or it will have no configured transport.
       const bridge = new SharedWorker(BASE + 'baremux/worker.js', 'bare-mux-worker');
+      bridge.port.start();
       hitboyBareMuxBridge = bridge;
       reply.postMessage({ port: bridge.port }, [bridge.port]);
       // Keep the reply channel open until the transferred port is delivered.
@@ -114,7 +115,10 @@ const WebProxy = {
         else finish(new Error('The BareMux SharedWorker returned an invalid ping response.'));
       };
       channel.port1.start();
-      try { port.postMessage({ message: { type: 'ping' }, port: channel.port2 }, [channel.port2]); }
+      try {
+        port.start?.();
+        port.postMessage({ message: { type: 'ping' }, port: channel.port2 }, [channel.port2]);
+      }
       catch (error) { finish(error); }
     });
   },
