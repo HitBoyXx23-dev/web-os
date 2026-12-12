@@ -23,3 +23,8 @@ test('engine diagnostic requests have a bounded timeout and report engine-specif
   assert.match(browser, /finally \{ clearTimeout\(timer\); \}/);
   assert.match(browser, /\$\{engineName\(engine\)\} · \$\{name\}/);
 });
+
+test('GTA V and WebPorts are probed through both page engines', () => {
+  for (const host of ['gta5-87g.pages.dev', 'playgta5.com', 'www.inxanitylabs.com', 'wasm.rip']) assert.ok(browser.includes(host), host);
+  assert.match(browser, /await Promise\.all\(\['hitboy', 'scramjet'\]/);
+});
