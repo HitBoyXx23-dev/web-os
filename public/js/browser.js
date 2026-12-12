@@ -5,7 +5,7 @@ const BASE = location.pathname.replace(/[^/]*$/, '');
 
 // BareMuxConnection registers BareMux's official getPort responder for Scramjet's service worker.
 const WebProxy = {
-  _ready: null, _sj: null, _connection: null, _transportKey: null, _transportPending: null,
+  _ready: null, _sj: null, _connection: null, _bareMuxPending: null, _transportKey: null, _transportPending: null,
   ENGINES: { scramjet: 'Scramjet', hitboy: 'HitBoy Proxy' },
   TRANSPORTS: { hitboy: 'Automatic', libcurl: 'libcurl only', epoxy: 'Epoxy only' },
   engine() { return this.ENGINES[OS.cfg.engine] ? OS.cfg.engine : 'scramjet'; },
@@ -57,6 +57,8 @@ const WebProxy = {
         files: { wasm: BASE + 'scram/scramjet.wasm.wasm', all: BASE + 'scram/scramjet.all.js', sync: BASE + 'scram/scramjet.sync.js' },
       });
       await this._sj.init();
+      // Register the official getPort responder before the service worker can construct Scramjet's BareClient.
+      await this.prepareBareMux();
       await navigator.serviceWorker.register(BASE + 'sw.js', { scope: BASE, updateViaCache: 'none' });
       await navigator.serviceWorker.ready;
       if (!navigator.serviceWorker.controller) {
@@ -88,17 +90,14 @@ const WebProxy = {
     for (const db of ['$scramjet', '__op']) await new Promise(res => { const r = indexedDB.deleteDatabase(db); r.onsuccess = r.onerror = r.onblocked = res; });
     try { localStorage.removeItem('novaos.pxSites'); } catch (e) {}
   },
-  setTransport() {
-    const key = this.transport() + '|' + this.ownWisp();
-    if (this._transportKey === key) return Promise.resolve();
-    if (this._transportPending?.key === key) return this._transportPending.promise;
+  // Create the page-side BareMux responder before the service worker starts.
+  // Scramjet's BareClient asks uncontrolled and controlled tabs for a "getPort"
+  // MessagePort during service-worker initialization.
+  prepareBareMux() {
+    if (this._connection) return Promise.resolve(this._connection);
+    if (this._bareMuxPending) return this._bareMuxPending;
     const promise = (async () => {
-    let timer;
-    try {
-      this._auto = await this.pickRelay();
       const workerUrl = BASE + 'baremux/worker.js';
-      // Fail quickly with the actual static-asset problem instead of letting SharedWorker
-      // startup sit until the browser's generic 12-second initialization timeout.
       const workerCheck = new AbortController();
       const workerTimer = setTimeout(() => workerCheck.abort(), 5000);
       try {
@@ -110,7 +109,21 @@ const WebProxy = {
         const reason = error.name === 'AbortError' ? 'request timed out' : error.message;
         throw new Error(`BareMux worker script is unavailable at ${workerUrl} (${reason}). Check the deployment's public/baremux/worker.js asset and JavaScript MIME type.`);
       } finally { clearTimeout(workerTimer); }
-      const conn = this._connection || (this._connection = new BareMux.BareMuxConnection(workerUrl));
+      if (!this._connection) this._connection = new BareMux.BareMuxConnection(workerUrl);
+      return this._connection;
+    })().finally(() => { this._bareMuxPending = null; });
+    this._bareMuxPending = promise;
+    return promise;
+  },
+  setTransport() {
+    const key = this.transport() + '|' + this.ownWisp();
+    if (this._transportKey === key) return Promise.resolve();
+    if (this._transportPending?.key === key) return this._transportPending.promise;
+    const promise = (async () => {
+    let timer;
+    try {
+      this._auto = await this.pickRelay();
+      const conn = await this.prepareBareMux();
       // Verify the worker itself before asking it to import a transport. This separates
       // SharedWorker startup failures from slow or failed transport-module loading.
       // BareMux's own sendMessage performs its ping and reconnect handling.
