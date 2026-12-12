@@ -341,7 +341,7 @@ OS.syncApps(); OS.initDesktop();
 FS.ready.then(() => Boot.start());
 // Register and migrate the root service worker. Old UV-era workers can keep controlling a
 // tab after deployment, so identify them by a version handshake instead of trusting the URL.
-const HITBOY_SW_BUILD = 'novaos-v49';
+const HITBOY_SW_BUILD = 'novaos-v50';
 async function hitboyWorkerVersion(worker, timeout = 900) {
   if (!worker) return null;
   return new Promise(resolve => {
