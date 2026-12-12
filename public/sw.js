@@ -8,21 +8,8 @@ importScripts('hitboy/engine.js');
 
 const { ScramjetServiceWorker } = $scramjetLoadWorker();
 const scramjet = new ScramjetServiceWorker();
-let sharedBareClientReady = false;
 
-// Scramjet constructs its BareClient while the service worker is starting. At that
-// moment there may be no controlled page with BareMux's getPort responder, so the
-// initial discovery promise can reject permanently. Recreate it on the first actual
-// proxy fetch, after the page has initialized BareMuxConnection.
-function sharedBareClient() {
-  if (!sharedBareClientReady) {
-    scramjet.client = new BareMux.BareClient();
-    sharedBareClientReady = true;
-  }
-  return scramjet.client;
-}
-
-const BUILD = 'novaos-v47';
+const BUILD = 'novaos-v48';
 const CACHE = 'novaos-v47';
 const CACHE_MAX_ENTRIES = 180;
 const BASE = new URL('./', self.location).pathname;
@@ -132,7 +119,8 @@ async function hitboyFetch(event) {
   let lastErr;
   for (let attempt = 0; attempt < 6; attempt++) {
     try {
-      const client = sharedBareClient();
+      const client = scramjet.client;
+      if (!client) throw new Error('Scramjet BareMux client was not initialized.');
       const res = await client.fetch(target.href, { method: req.method, headers, body, redirect: 'follow' });
       const finalURL = res.finalURL || target.href;
       return HitBoyProxy.rewriteResponse(res, finalURL, self.location.origin + BASE, req.destination);
@@ -179,10 +167,7 @@ self.addEventListener('fetch', event => {
       }
       await scramjet.loadConfig();
       if (scramjet.route(event)) {
-        // Scramjet v1 bundles its own BareMux client, whose default service-worker
-        // discovery scans every open tab. Reuse the same validated direct port as HitBoy.
-        scramjet.client = await hitboyClient();
-        scramjet.client = sharedBareClient();
+        // Use Scramjet's own BareClient, initialized after the page's official getPort responder.
         return shield(event, await scramjet.fetch(event));
       }
       if (url.pathname.startsWith(BASE + 'api/')) return fetch(event.request);
