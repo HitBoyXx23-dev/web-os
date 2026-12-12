@@ -593,7 +593,8 @@ function BrowserApp(body, win, opts = {}) {
     let src = url;
     loading(true);
     if (!direct) {
-      t.el.innerHTML = '';
+      const pendingEngine = force === 'scramjet' || force === 'hitboy' ? force : WebProxy.engineFor(url);
+      t.el.innerHTML = `<div class="browser-loading"><span class="spinner"></span><b>Connecting with ${engineName(pendingEngine)}</b><span class="muted small">Preparing the proxy connection…</span></div>`;
       try {
         await WebProxy.ready();
         if (t !== cur) {
