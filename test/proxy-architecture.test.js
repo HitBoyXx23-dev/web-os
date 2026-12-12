@@ -64,34 +64,18 @@ test('Assistant fills the native window body without nested page scrolling', () 
 });
 
 
-test('service worker uses a direct BareMux port bridge instead of all-clients discovery', () => {
-  assert.match(sw, /hitboy:request-baremux-port/);
-  assert.ok(sw.includes('new BareMux.BareClient(port)'));
-  assert.ok(sw.includes('Promise.any(requests.map'));
-  assert.equal(sw.includes('new BareMux.BareClient()'), false);
-  assert.ok(browser.includes("new SharedWorker(BASE + 'baremux/worker.js', 'bare-mux-worker')"));
-  assert.ok(browser.includes('reply.postMessage({ port: bridge.port }, [bridge.port])'));
-});
-
-
-test('proxy startup requires a reachable Wisp relay and has a bounded transport timeout', () => {
-  assert.ok(browser.includes("if (!await this.probe(url)) throw new Error"));
-  assert.ok(browser.includes('The BareMux worker responded, but transport setup did not finish'));
-});
-
-
-test('BareMux ports are ping-validated before constructing the service-worker client', () => {
-  assert.ok(sw.includes('function pingBareMuxPort(port, timeout = 1500)'));
-  assert.ok(sw.includes("event.data?.type === 'pong'"));
-  assert.ok(sw.includes('await pingBareMuxPort(candidate)'));
-});
-
-
-test('HitBoy and Scramjet share the Scramjet service worker BareMux client', () => {
+test('HitBoy and Scramjet use BareMux official service-worker port discovery', () => {
   assert.match(sw, /const client = scramjet\.client/);
   assert.equal(sw.includes('hitboy:request-baremux-port'), false);
-  assert.equal(sw.includes('new BareMux.BareClient(port)'), false);
+  assert.equal(sw.includes('function pingBareMuxPort'), false);
   assert.equal(sw.includes('async function hitboyClient()'), false);
+  assert.match(browser, /new BareMux\.BareMuxConnection\(workerUrl\)/);
+});
+
+test('proxy startup waits for controllerchange without missing an already-fired event', () => {
+  assert.match(browser, /const onChange = \(\) => \{ if \(navigator\.serviceWorker\.controller\) finish\(\); \}/);
+  assert.match(browser, /navigator\.serviceWorker\.addEventListener\('controllerchange', onChange\)/);
+  assert.match(browser, /onChange\(\);/);
 });
 
 test('service worker activation preserves the separate user-settings cache', () => {
