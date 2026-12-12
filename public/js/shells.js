@@ -62,7 +62,12 @@ const Shell = {
     if ((OS.cfg.theme || 'dark') === 'dark' && t.dark) for (const [k, v] of Object.entries(t.dark)) root.style.setProperty('--' + k, v);
     // Work area
     WA.top = s.top === 'none' ? 0 : s.top === 'mac' ? 28 : 32;
-    WA.bottom = BOTTOM_SIZE[s.bottom] ?? 0; WA.left = s.bottom === 'dock-left' ? 68 : 0;
+    const taskbarKind = ['win11', 'win10', 'kde'].includes(s.bottom);
+    const taskbarHeight = Math.max(36, Math.min(64, Number(OS.cfg.taskbarSize) || BOTTOM_SIZE[s.bottom] || 48));
+    const autoHide = taskbarKind && OS.cfg.taskbarAutoHide === true;
+    WA.bottom = taskbarKind ? (autoHide ? 4 : taskbarHeight) : (BOTTOM_SIZE[s.bottom] ?? 0);
+    WA.left = s.bottom === 'dock-left' ? 68 : 0;
+    root.style.setProperty('--taskbar-height', taskbarHeight + 'px');
     root.style.setProperty('--wa-top', WA.top + 'px'); root.style.setProperty('--wa-bottom', WA.bottom + 'px'); root.style.setProperty('--wa-left', WA.left + 'px');
     $('#icons').classList.toggle('hidden', OS.cfg.desktopIcons === false);
     this.renderTop(); OS.renderDock(); this.renderTaskbar();
@@ -110,12 +115,14 @@ const Shell = {
     const s = this.current(), el = $('#taskbar'), kind = ['win11', 'win10', 'kde'].includes(s.bottom) ? s.bottom : null;
     el.classList.toggle('hidden', !kind); if (!kind) return;
     el.dataset.kind = kind;
+    el.dataset.align = ['left', 'center', 'right'].includes(OS.cfg.taskbarAlign) ? OS.cfg.taskbarAlign : 'center';
+    el.classList.toggle('auto-hide', OS.cfg.taskbarAutoHide === true);
     const pinned = OS.dock(), running = [];
     for (const w of WM.byZ().reverse()) { const k = w.appId || w.id; if (k !== 'assistant' && !pinned.includes(k) && !running.includes(k)) running.push(k); }
     const item = k => {
       const wins = OS.groupWins(k), w = wins[0], app = ALL_APPS[k], icon = app ? app.icon : w.icon, label = app ? app.name : w.title;
       const focused = wins.some(x => x.el.classList.contains('focused') && !x.el.classList.contains('min'));
-      return `<button class="tk-item${wins.length ? ' open' : ''}${focused ? ' focused' : ''}" data-dock="${esc(k)}" title="${esc(label)}">${tile(icon, kind === 'win10' ? 24 : 26)}${kind === 'kde' && wins.length ? `<span class="tk-label">${esc(w.title)}</span>` : ''}</button>`;
+      return `<button class="tk-item${wins.length ? ' open' : ''}${focused ? ' focused' : ''}" data-dock="${esc(k)}" title="${esc(label)}">${tile(icon, kind === 'win10' ? 24 : 26)}${(kind === 'kde' || OS.cfg.taskbarLabels) && wins.length ? `<span class="tk-label">${esc(w.title)}</span>` : ''}</button>`;
     };
     const tray = `<div class="tk-tray"><button class="tk-btn" id="tb-status" data-act="status"><span class="dot" id="px-dot"></span>${glyph('wifi', 16)}${glyph('volume', 16)}</button>
       <button class="tk-btn tk-clock" id="tb-clock" data-act="clock"></button>${kind === 'win10' ? '<button class="tk-btn tk-notif" data-act="clock" title="Notifications">' + glyph('file', 16) + '</button><span class="tk-peek"></span>' : ''}</div>`;
