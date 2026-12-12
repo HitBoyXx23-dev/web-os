@@ -49,7 +49,7 @@ test('Working GTA V and WebPorts destinations are listed without experimental la
   assert.ok(rows.some(g => g.url === 'https://wasm.rip/https://webports.org/'));
   assert.ok(rows.some(g => g.url === 'https://github.com/genizy/web-port'));
   assert.match(catalog, /const GAME_CATS = \[[^\]]*'Webports'/);
-};
+});
 
 test('Run app distinguishes DOS MZ, Windows PE32, and unsupported 64-bit executables', () => {
   assert.match(runners, /function exeFormat\(bytes\)/);
