@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [index, browser, sw, ai, css, os, vercel, shells, engine] = await Promise.all([
+const [index, browser, sw, ai, css, os, vercel, shells, engine, worker] = await Promise.all([
   readFile(new URL('../public/index.html', import.meta.url), 'utf8'),
   readFile(new URL('../public/js/browser.js', import.meta.url), 'utf8'),
   readFile(new URL('../public/sw.js', import.meta.url), 'utf8'),
@@ -12,6 +12,7 @@ const [index, browser, sw, ai, css, os, vercel, shells, engine] = await Promise.
   readFile(new URL('../vercel.json', import.meta.url), 'utf8'),
   readFile(new URL('../public/js/shells.js', import.meta.url), 'utf8'),
   readFile(new URL('../public/hitboy/engine.js', import.meta.url), 'utf8'),
+  readFile(new URL('../public/baremux/worker.js', import.meta.url), 'utf8'),
 ]);
 
 test('HitBoy Proxy and Scramjet remain distinct active engines', () => {
