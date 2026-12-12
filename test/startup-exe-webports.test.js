@@ -35,17 +35,21 @@ test('Assistant JS and CSS assets use the same cache-busted redesign version', (
 });
 
 test('service worker and page migration handshake use the same fresh cache version', () => {
-  assert.match(sw, /const BUILD = 'novaos-v50'/);
-  assert.match(sw, /const CACHE = 'novaos-v50'/);
-  assert.match(os, /const HITBOY_SW_BUILD = 'novaos-v50'/);
+  assert.match(sw, /const BUILD = 'novaos-v51'/);
+  assert.match(sw, /const CACHE = 'novaos-v51'/);
+  assert.match(os, /const HITBOY_SW_BUILD = 'novaos-v51'/);
 });
 
-test('Geometry Dash and experimental GTA V are listed in the Webports category', () => {
+test('Working GTA V and WebPorts destinations are listed without experimental labels', () => {
   const rows = JSON.parse(webports);
-  assert.ok(rows.some(g => g.name === 'Geometry Dash (WASM, experimental)' && g.url === 'https://yoylecakefake.github.io/geometrydash/'));
-  assert.ok(rows.some(g => g.name === 'GTA V (experimental WebAssembly)' && g.url === 'https://hammadshakeelai.github.io/gta5-web/'));
+  assert.ok(rows.some(g => g.name === 'Geometry Dash (WASM)' && g.url === 'https://yoylecakefake.github.io/geometrydash/'));
+  assert.ok(rows.some(g => g.name === 'GTA V (GTA5 87G)' && g.url === 'https://gta5-87g.pages.dev/'));
+  assert.ok(rows.some(g => g.name === 'GTA V (PlayGTA5)' && g.url === 'https://playgta5.com/'));
+  assert.ok(rows.some(g => g.url === 'https://www.inxanitylabs.com/games'));
+  assert.ok(rows.some(g => g.url === 'https://wasm.rip/https://webports.org/'));
+  assert.ok(rows.some(g => g.url === 'https://github.com/genizy/web-port'));
   assert.match(catalog, /const GAME_CATS = \[[^\]]*'Webports'/);
-});
+};
 
 test('Run app distinguishes DOS MZ, Windows PE32, and unsupported 64-bit executables', () => {
   assert.match(runners, /function exeFormat\(bytes\)/);
