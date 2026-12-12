@@ -54,7 +54,7 @@ test('Assistant redesign is loaded with a cache-busted URL and registered as an 
 
 
 test('service worker migration uses a version handshake and waits for control', () => {
-  assert.match(sw, /const BUILD = 'novaos-v52'/);
+  assert.match(sw, /const BUILD = 'novaos-v53'/);
   assert.match(sw, /hitboy:version/);
   assert.match(os, /hitboyWorkerVersion/);
   assert.ok(os.includes('novaos.sw-migration.'));
@@ -166,8 +166,8 @@ test('BareMux native sendMessage handshake runs before transport initialization'
   assert.ok(browser.includes('await conn.getTransport()'));
   assert.equal(browser.includes('pingBareMux(conn'), false);
   assert.ok(browser.includes('The BareMux worker responded, but transport setup did not finish'));
-  assert.ok(index.includes('js/browser.js?v=proxy-stack-v9'));
-  assert.ok(sw.includes("const BUILD = 'novaos-v52'"));
+  assert.ok(index.includes('js/browser.js?v=proxy-stack-v10'));
+  assert.ok(sw.includes("const BUILD = 'novaos-v53'"));
 });
 
 
@@ -181,10 +181,10 @@ test('Assistant is removed from persisted pins without changing the original tas
 test('BareMux worker asset is checked before SharedWorker initialization and cache is refreshed', () => {
   assert.match(browser, /fetch\(workerUrl, \{ cache: 'no-store'/);
   assert.match(browser, /BareMux worker script is unavailable at/);
-  assert.match(index, /browser\.js\?v=proxy-stack-v9/);
+  assert.match(index, /browser\.js\?v=proxy-stack-v10/);
   assert.match(index, /shells\.js\?v=taskbar-controls-1/);
   assert.match(index, /os\.js\?v=taskbar-controls-1/);
-  assert.match(sw, /const BUILD = 'novaos-v52'/);
+  assert.match(sw, /const BUILD = 'novaos-v53'/);
 });
 
 test('Vercel serves COOP and COEP headers across the whole Web-OS origin', () => {
@@ -206,4 +206,11 @@ test('Taskbar settings expose size, alignment, auto-hide and labels', () => {
   assert.match(apps, /taskbarAutoHide/);
   assert.match(shells, /dataset\.align/);
   assert.match(shellCss, /#taskbar\.auto-hide/);
+});
+
+test('Proxied iframe navigations receive COEP and the browser grants cross-origin-isolated permission', () => {
+  assert.match(sw, /isolate\(event\.request, shield\(event, await hitboyFetch\(event\)\)\)/);
+  assert.match(sw, /isolate\(event\.request, shield\(event, await scramjet\.fetch\(event\)\)\)/);
+  assert.match(browser, /encrypted-media; cross-origin-isolated/);
+  assert.match(sw, /h\.set\('Cross-Origin-Embedder-Policy', 'credentialless'\)/);
 });
