@@ -30,14 +30,14 @@ test('native browser context menus are blocked and blank desktop clicks do not c
 });
 
 test('Assistant JS and CSS assets use the same cache-busted redesign version', () => {
-  assert.match(index, /css\/os\.css\?v=browser-fullscreen-3/);
+  assert.match(index, /css\/os\.css\?v=browser-fullscreen-4/);
   assert.match(index, /js\/ai\.js\?v=assistant-redesign-5/);
 });
 
 test('service worker and page migration handshake use the same fresh cache version', () => {
-  assert.match(sw, /const BUILD = 'novaos-v53'/);
-  assert.match(sw, /const CACHE = 'novaos-v53'/);
-  assert.match(os, /const HITBOY_SW_BUILD = 'novaos-v53'/);
+  assert.match(sw, /const BUILD = 'novaos-v54'/);
+  assert.match(sw, /const CACHE = 'novaos-v54'/);
+  assert.match(os, /const HITBOY_SW_BUILD = 'novaos-v54'/);
 });
 
 test('Working GTA V and WebPorts destinations are listed without experimental labels', () => {
