@@ -9,14 +9,14 @@ importScripts('hitboy/engine.js');
 const { ScramjetServiceWorker } = $scramjetLoadWorker();
 const scramjet = new ScramjetServiceWorker();
 
-const BUILD = 'novaos-v45';
-const CACHE = 'novaos-v45';
+const BUILD = 'novaos-v46';
+const CACHE = 'novaos-v46';
 const CACHE_MAX_ENTRIES = 180;
 const BASE = new URL('./', self.location).pathname;
 // Small core needed to boot offline, including the HitBoy rewriter; everything else is cached the first time it's used.
 const SHELL = ['', 'index.html', 'css/os.css', 'css/shells.css', 'manifest.webmanifest',
   ...['icons', 'fs', 'wm', 'games', 'dos', 'browser', 'apps', 'vmbox', 'fatimg', 'runners', 'catalog', 'catalog-data', 'chat', 'ai', 'generate', 'code', 'friendslop', 'live', 'doodle', 'games2', 'games3d', 'linux', 'users', 'setup', 'shells', 'os', 'arrange'].map(f => `js/${f}.js`),
-  'scram/scramjet.all.js', 'baremux/index.js', 'hitboy/engine.js'].map(p => BASE + p);
+  'scram/scramjet.all.js', 'baremux/index.js', 'baremux/worker.js', 'hitboy/engine.js'].map(p => BASE + p);
 
 self.addEventListener('install', e => {
   self.skipWaiting();
@@ -102,88 +102,10 @@ const proxyPath = path => PROXY_PREFIXES.some(p => path.startsWith(p));
 const FRAME_GUARD = `<script>(function(){try{var w=window,marks=${JSON.stringify([BASE + 'hb/', BASE + 'scramjet/'])};function proxied(win){try{var p=String(win.location.pathname);for(var i=0;i<marks.length;i++)if(p.indexOf(marks[i])===0)return true;}catch(e){}return false;}if(!proxied(w))return;w.addEventListener("contextmenu",function(e){e.preventDefault();},true);var topProxy=w;try{var p=w;while(p.parent&&p.parent!==p&&proxied(p.parent))p=p.parent;topProxy=p;}catch(e){}try{Object.defineProperty(w,"top",{configurable:true,get:function(){return topProxy;}});}catch(e){}try{if(w.parent&&!proxied(w.parent))Object.defineProperty(w,"parent",{configurable:true,get:function(){return w;}});}catch(e){}}catch(e){}})();</script>`;
 
 const HB_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-let hbClient = null;
-let hbClientPending = null;
 
-function pingBareMuxPort(port, timeout = 1500) {
-  const channel = new MessageChannel();
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      channel.port1.close();
-      try { port.close(); } catch (e) {}
-      reject(new Error('BareMux SharedWorker did not answer its ping.'));
-    }, timeout);
-    channel.port1.onmessage = event => {
-      clearTimeout(timer);
-      channel.port1.close();
-      if (event.data?.type === 'pong') resolve(true);
-      else {
-        try { port.close(); } catch (e) {}
-        reject(new Error('BareMux SharedWorker returned an invalid ping response.'));
-      }
-    };
-    channel.port1.start();
-    try { port.postMessage({ message: { type: 'ping' }, port: channel.port2 }, [channel.port2]); }
-    catch (error) {
-      clearTimeout(timer);
-      channel.port1.close();
-      reject(error);
-    }
-  });
-}
-
-// Ask open Web-OS pages for one direct SharedWorker port. Each page transfers a fresh
-// MessagePort from the named SharedWorker; stale tabs simply time out and cannot poison
-// the connection selected from another active page.
-async function hitboyClient() {
-  if (hbClient) return hbClient;
-  if (hbClientPending) return hbClientPending;
-  hbClientPending = (async () => {
-    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (!windows.length) throw new Error('Open HitBoy Web-OS in a browser tab before using the proxy.');
-    const requests = windows.map(client => new Promise((resolve, reject) => {
-      const channel = new MessageChannel();
-      const timer = setTimeout(() => {
-        channel.port1.close();
-        reject(new Error('No BareMux bridge response from this tab.'));
-      }, 1800);
-      channel.port1.onmessage = event => {
-        clearTimeout(timer);
-        channel.port1.close();
-        if (event.data?.port) resolve(event.data.port);
-        else reject(new Error(event.data?.error || 'The tab did not provide a valid BareMux port.'));
-      };
-      channel.port1.start();
-      try {
-        client.postMessage({ type: 'hitboy:request-baremux-port' }, [channel.port2]);
-      } catch (error) {
-        clearTimeout(timer);
-        channel.port1.close();
-        reject(error);
-      }
-    }));
-    let port;
-    let selectedPort = null;
-    try {
-      port = await Promise.any(requests.map(async request => {
-        const candidate = await request;
-        try { await pingBareMuxPort(candidate); }
-        catch (error) { try { candidate.close(); } catch (e) {} throw error; }
-        if (selectedPort) {
-          try { candidate.close(); } catch (e) {}
-          throw new Error('Another tab already supplied a healthy BareMux port.');
-        }
-        selectedPort = candidate;
-        return candidate;
-      }));
-    } catch (error) {
-      throw new Error('No active Web-OS tab could provide a responsive BareMux SharedWorker port.', { cause: error });
-    }
-    hbClient = new BareMux.BareClient(port);
-    return hbClient;
-  })().finally(() => { hbClientPending = null; });
-  return hbClientPending;
-}
+// Reuse Scramjet's own BareClient. It is initialized by ScramjetServiceWorker and
+// resolves ports through BareMux's official getPort protocol. Maintaining a second
+// custom port bridge caused two incompatible discovery paths to compete.
 async function hitboyFetch(event) {
   const target = HitBoyProxy.targetOf(event.request.url, BASE);
   if (!target) return new Response('There was an error loading this page.', { status: 400, headers: { 'content-type': 'text/plain; charset=utf-8' } });
@@ -197,7 +119,8 @@ async function hitboyFetch(event) {
   let lastErr;
   for (let attempt = 0; attempt < 6; attempt++) {
     try {
-      const client = await hitboyClient();
+      const client = scramjet.client;
+      if (!client) throw new Error('Scramjet BareMux client is not initialized.');
       const res = await client.fetch(target.href, { method: req.method, headers, body, redirect: 'follow' });
       const finalURL = res.finalURL || target.href;
       return HitBoyProxy.rewriteResponse(res, finalURL, self.location.origin + BASE, req.destination);
@@ -205,7 +128,6 @@ async function hitboyFetch(event) {
       lastErr = err;
       const msg = String(err?.message || err);
       if (!/bare|transport|MessagePort|timeout/i.test(msg)) throw err;
-      hbClient = null;
       await new Promise(r => setTimeout(r, 350));
     }
   }
