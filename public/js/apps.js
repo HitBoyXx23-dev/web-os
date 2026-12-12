@@ -384,9 +384,22 @@ const APPS = {
       if (d.themename) { OS.set({ themeName: d.themename, accent: null, wall: null }); Shell.apply(); }
       if (d.theme) OS.set({ theme: d.theme }); if (d.accent) OS.set({ accent: d.accent }); if (d.wall) OS.set({ wall: WALLPAPERS[d.wall] });
       if (d.proxy) OS.set({ proxy: d.proxy === 'on' });
-      if (d.engine) OS.set({ engine: d.engine });
-      if (d.transport === 'none') OS.set({ proxy: false });
-      else if (d.transport) { OS.set({ transport: d.transport, proxy: true }); try { await WebProxy.ready(); await WebProxy.setTransport(); } catch (err) { OS.toast(err.message); } }
+      if (d.engine) {
+        const changed = WebProxy.engine() !== d.engine;
+        OS.set({ engine: d.engine });
+        if (changed) window.dispatchEvent(new CustomEvent('hitboy:proxy-engine-change', { detail: { engine: d.engine } }));
+      }
+      if (d.transport === 'none') {
+        OS.set({ proxy: false });
+        window.dispatchEvent(new CustomEvent('hitboy:proxy-engine-change', { detail: { direct: true } }));
+      } else if (d.transport) {
+        OS.set({ transport: d.transport, proxy: true });
+        try {
+          await WebProxy.ready();
+          await WebProxy.setTransport();
+          window.dispatchEvent(new CustomEvent('hitboy:proxy-engine-change', { detail: { transport: d.transport } }));
+        } catch (err) { OS.toast(err.message); }
+      }
       if (d.fast) OS.set({ fastBoot: d.fast === 'skip', bootMenuConfigured: true });
       if (b.classList.contains('rsetup')) return Setup.start({ rerun: true });
       if (d.rmuser && confirm('Remove this user? Their files stay on this computer.')) Users.remove(d.rmuser);
