@@ -57,8 +57,10 @@ const WebProxy = {
         files: { wasm: BASE + 'scram/scramjet.wasm.wasm', all: BASE + 'scram/scramjet.all.js', sync: BASE + 'scram/scramjet.sync.js' },
       });
       await this._sj.init();
-      // Register the official getPort responder before the service worker can construct Scramjet's BareClient.
+      // BareMux documentation requires the transport to be set before the service worker is ready.
+      // This also starts the SharedWorker and verifies its ping before Scramjet's worker exists.
       await this.prepareBareMux();
+      await this.setTransport();
       await navigator.serviceWorker.register(BASE + 'sw.js', { scope: BASE, updateViaCache: 'none' });
       await navigator.serviceWorker.ready;
       if (!navigator.serviceWorker.controller) {
@@ -80,7 +82,6 @@ const WebProxy = {
       }
       if (!navigator.serviceWorker.controller) throw new Error('Proxy worker is not controlling this page.');
       this.syncAdblock();
-      await this.setTransport();
     })().catch(e => { this._ready = null; throw e; });
   },
   // Tell the service worker whether to block ads and trackers on proxied pages.
