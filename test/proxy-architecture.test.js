@@ -226,7 +226,7 @@ test('Embedded browser fullscreen removes zoom transforms and fills the viewport
   assert.match(css, /\.win\.browser-game-fullscreen > \.titlebar/);
   assert.match(css, /\.browser-game-fullscreen \.toolbar/);
   assert.match(css, /\.browser-game-fullscreen \.tabs/);
-  assert.match(css, /iframe:fullscreen,[\\s\\S]*?position: fixed !important/);
+  assert.match(css, /iframe:fullscreen,[\s\S]*?position: fixed !important/);
   assert.match(index, /browser\.js\?v=proxy-stack-v13/);
   assert.match(index, /css\/os\.css\?v=browser-fullscreen-3/);
 });
