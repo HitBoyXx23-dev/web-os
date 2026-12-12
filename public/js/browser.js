@@ -790,12 +790,15 @@ async function proxyTest(out) {
   };
   await Promise.all(['hitboy', 'scramjet'].flatMap(engine => [
     ['Discord', 'https://discord.com/'], ['YouTube', 'https://www.youtube.com/'], ['Spotify', 'https://open.spotify.com/'],
+    ['GTA V · 87G', 'https://gta5-87g.pages.dev/'], ['GTA V · PlayGTA5', 'https://playgta5.com/'],
+    ['Inxanity Labs', 'https://www.inxanitylabs.com/games'], ['WebPorts', 'https://wasm.rip/https://webports.org/'],
   ].map(([name, url]) => fetchEngineProbe(engine, name, url))));
   const client = new BareMux.BareClient(BASE + 'baremux/worker.js');
   const tests = [
     ['Google', 'https://www.google.com/'], ['Wikipedia', 'https://en.wikipedia.org/wiki/Main_Page'],
     ['Discord', 'https://discord.com/'], ['Spotify', 'https://open.spotify.com/'], ['Twitch', 'https://www.twitch.tv/'], ['Poki', 'https://poki.com/'], ['GitHub', 'https://github.com/'],
     ['Reddit', 'https://www.reddit.com/'], ['TikTok', 'https://www.tiktok.com/'], ['Crunchyroll', 'https://www.crunchyroll.com/'],
+    ['GTA V · 87G', 'https://gta5-87g.pages.dev/'], ['Inxanity Labs', 'https://www.inxanitylabs.com/games'], ['WebPorts', 'https://wasm.rip/https://webports.org/'],
   ];
   for (const [name, url, check] of tests) {
     const t0 = performance.now();
