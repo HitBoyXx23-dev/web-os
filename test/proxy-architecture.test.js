@@ -35,7 +35,7 @@ test('Ultraviolet is not loaded or routed by the active OS', () => {
 
 test('HitBoy keeps its BareMux connection alive', () => {
   assert.match(browser, /_connection: null/);
-  assert.match(browser, /this\._connection = new BareMux\.BareMuxConnection/);
+  assert.match(browser, /const connection = new BareMux\.BareMuxConnection/);
   assert.match(browser, /prepareBareMux\(\)/);
 });
 
