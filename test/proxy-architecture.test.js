@@ -49,7 +49,7 @@ test('Assistant redesign is loaded with a cache-busted URL and registered as an 
 
 
 test('service worker migration uses a version handshake and waits for control', () => {
-  assert.match(sw, /const BUILD = 'novaos-v44'/);
+  assert.match(sw, /const BUILD = 'novaos-v45'/);
   assert.match(sw, /hitboy:version/);
   assert.match(os, /hitboyWorkerVersion/);
   assert.ok(os.includes('novaos.sw-migration.'));
@@ -173,8 +173,8 @@ test('BareMux worker ping is checked separately before transport initialization'
   assert.ok(browser.includes('pingBareMux(conn, timeout = 3000)'));
   assert.ok(browser.includes('await this.pingBareMux(conn)'));
   assert.ok(browser.includes('The BareMux worker responded, but transport setup did not finish'));
-  assert.ok(index.includes('js/browser.js?v=proxy-baremux-preflight-1'));
-  assert.ok(sw.includes("const BUILD = 'novaos-v44'"));
+  assert.ok(index.includes('js/browser.js?v=proxy-baremux-direct-2'));
+  assert.ok(sw.includes("const BUILD = 'novaos-v45'"));
 });
 
 
@@ -188,8 +188,8 @@ test('Assistant is removed from persisted pins without changing the original tas
 test('BareMux worker asset is checked before SharedWorker initialization and cache is refreshed', () => {
   assert.match(browser, /fetch\(workerUrl, \{ cache: 'no-store'/);
   assert.match(browser, /BareMux worker script is unavailable at/);
-  assert.match(index, /browser\.js\?v=proxy-baremux-preflight-1/);
+  assert.match(index, /browser\.js\?v=proxy-baremux-direct-2/);
   assert.match(index, /shells\.js\?v=taskbar-cleanup-1/);
   assert.match(index, /os\.js\?v=taskbar-cleanup-1/);
-  assert.match(sw, /const BUILD = 'novaos-v44'/);
+  assert.match(sw, /const BUILD = 'novaos-v45'/);
 });
