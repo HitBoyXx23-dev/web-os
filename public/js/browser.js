@@ -619,15 +619,7 @@ function BrowserApp(body, win, opts = {}) {
         const frameDoc = f.contentDocument;
         // Proxied pages share this origin, so observe fullscreen changes inside
         // the game's own document as well as the outer browser document.
-        const syncFrameFullscreen = () => {
-          const innerFullscreen = frameDoc?.fullscreenElement || frameDoc?.webkitFullscreenElement;
-          if (innerFullscreen && t === cur) {
-            win.el.classList.add('browser-game-fullscreen');
-            t.el.classList.add('game-fullscreen');
-          } else {
-            onBrowserFullscreenChange();
-          }
-        };
+        const syncFrameFullscreen = () => onBrowserFullscreenChange();
         frameDoc?.addEventListener('fullscreenchange', syncFrameFullscreen);
         frameDoc?.addEventListener('webkitfullscreenchange', syncFrameFullscreen);
       } catch (e) {}
@@ -738,7 +730,16 @@ function BrowserApp(body, win, opts = {}) {
   // and zoom controls can stay out of the way and restore cleanly on Escape.
   const onBrowserFullscreenChange = () => {
     const active = document.fullscreenElement || document.webkitFullscreenElement;
-    const gameTab = tabs.find(t => t.frame && (active === t.frame || t.frame.contains(active)));
+    const gameTab = tabs.find(t => {
+      if (!t.frame) return false;
+      if (active === t.frame) return true;
+      // A proxied page can expose its own fullscreen element in the child document.
+      // Check it too, so event ordering between nested documents cannot hide the game.
+      try {
+        const inner = t.frame.contentDocument?.fullscreenElement || t.frame.contentDocument?.webkitFullscreenElement;
+        return !!inner;
+      } catch (e) { return false; }
+    });
     win.el.classList.toggle('browser-game-fullscreen', !!gameTab);
     for (const t of tabs) t.el?.classList.toggle('game-fullscreen', t === gameTab);
   };
