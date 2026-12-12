@@ -23,7 +23,7 @@ function sharedBareClient() {
 }
 
 const BUILD = 'novaos-v47';
-const CACHE = 'novaos-v46';
+const CACHE = 'novaos-v47';
 const CACHE_MAX_ENTRIES = 180;
 const BASE = new URL('./', self.location).pathname;
 // Small core needed to boot offline, including the HitBoy rewriter; everything else is cached the first time it's used.
