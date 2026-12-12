@@ -9,8 +9,8 @@ importScripts('hitboy/engine.js');
 const { ScramjetServiceWorker } = $scramjetLoadWorker();
 const scramjet = new ScramjetServiceWorker();
 
-const BUILD = 'novaos-v52';
-const CACHE = 'novaos-v52';
+const BUILD = 'novaos-v53';
+const CACHE = 'novaos-v53';
 const CACHE_MAX_ENTRIES = 180;
 const BASE = new URL('./', self.location).pathname;
 // Small core needed to boot offline, including the HitBoy rewriter; everything else is cached the first time it's used.
@@ -37,6 +37,7 @@ function isolate(req, res) {
   const h = new Headers(res.headers);
   h.set('Cross-Origin-Opener-Policy', 'same-origin');
   h.set('Cross-Origin-Embedder-Policy', 'credentialless');
+  h.set('Origin-Agent-Cluster', '?1');
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
 }
 
@@ -161,13 +162,13 @@ self.addEventListener('fetch', event => {
         if (target && blockedHost(target.hostname) && !mediaHost(target.hostname) && !videoSite) return new Response(null, { status: 204 });
       }
       if (url.pathname.startsWith(BASE + 'hb/')) {
-        try { return shield(event, await hitboyFetch(event)); }
+        try { return isolate(event.request, shield(event, await hitboyFetch(event))); }
         catch (err) { return new Response('There was an error loading this page.', { status: 502, headers: { 'content-type': 'text/plain; charset=utf-8' } }); }
       }
       await scramjet.loadConfig();
       if (scramjet.route(event)) {
         // Use Scramjet's own BareClient, initialized after the page's official getPort responder.
-        return shield(event, await scramjet.fetch(event));
+        return isolate(event.request, shield(event, await scramjet.fetch(event)));
       }
       if (url.pathname.startsWith(BASE + 'api/')) return fetch(event.request);
       if (url.pathname.includes('/image/')) return fetch(event.request);
