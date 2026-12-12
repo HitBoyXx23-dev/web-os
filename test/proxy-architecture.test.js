@@ -144,9 +144,9 @@ test('browser iframe installs a parent-side right-click guard after load', () =>
   assert.match(browser, /f\.contentDocument\?\.addEventListener\('contextmenu', e => e\.preventDefault\(\), true\)/);
 });
 
-test('BareMux worker ping is checked separately before transport initialization', () => {
-  assert.ok(browser.includes('pingBareMux(conn, timeout = 3000)'));
-  assert.ok(browser.includes('await this.pingBareMux(conn)'));
+test('BareMux native sendMessage handshake runs before transport initialization', () => {
+  assert.ok(browser.includes('await conn.getTransport()'));
+  assert.equal(browser.includes('pingBareMux(conn'), false);
   assert.ok(browser.includes('The BareMux worker responded, but transport setup did not finish'));
   assert.ok(index.includes('js/browser.js?v=proxy-baremux-standard-4'));
   assert.ok(sw.includes("const BUILD = 'novaos-v47'"));
