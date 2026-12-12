@@ -341,7 +341,7 @@ OS.syncApps(); OS.initDesktop();
 FS.ready.then(() => Boot.start());
 // Register and migrate the root service worker. Old UV-era workers can keep controlling a
 // tab after deployment, so identify them by a version handshake instead of trusting the URL.
-const HITBOY_SW_BUILD = 'novaos-v48';
+const HITBOY_SW_BUILD = 'novaos-v49';
 async function hitboyWorkerVersion(worker, timeout = 900) {
   if (!worker) return null;
   return new Promise(resolve => {
@@ -377,8 +377,10 @@ async function registerHitBoyWorker() {
     location.reload();
     return;
   }
-  // Ensure BareMux's page-side getPort listener exists before Scramjet's worker starts.
+  // Set the SharedWorker transport before the Scramjet service worker is installed.
+  // BareMux v2 explicitly requires this ordering to avoid a worker/transport race.
   await WebProxy.prepareBareMux();
+  await WebProxy.setTransport();
   const reg = await navigator.serviceWorker.register(BASE + 'sw.js', { scope: BASE, updateViaCache: 'none' });
   await reg.update();
   const active = reg.active || await navigator.serviceWorker.ready.then(r => r.active);
