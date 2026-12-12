@@ -615,8 +615,8 @@ function BrowserApp(body, win, opts = {}) {
       // The proxy rewrites remote pages onto this origin, so install the guard from
       // the parent even when the remote site's CSP blocks inline injected scripts.
       try {
+        f.contentDocument?.addEventListener('contextmenu', e => e.preventDefault(), true);
         const frameDoc = f.contentDocument;
-        frameDoc?.addEventListener('contextmenu', e => e.preventDefault(), true);
         // Proxied pages share this origin, so observe fullscreen changes inside
         // the game's own document as well as the outer browser document.
         const syncFrameFullscreen = () => {
