@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [index, browser, sw, ai, css, os, vercel, shells] = await Promise.all([
+const [index, browser, sw, ai, css, os, vercel, shells, engine] = await Promise.all([
   readFile(new URL('../public/index.html', import.meta.url), 'utf8'),
   readFile(new URL('../public/js/browser.js', import.meta.url), 'utf8'),
   readFile(new URL('../public/sw.js', import.meta.url), 'utf8'),
@@ -11,6 +11,7 @@ const [index, browser, sw, ai, css, os, vercel, shells] = await Promise.all([
   readFile(new URL('../public/js/os.js', import.meta.url), 'utf8'),
   readFile(new URL('../vercel.json', import.meta.url), 'utf8'),
   readFile(new URL('../public/js/shells.js', import.meta.url), 'utf8'),
+  readFile(new URL('../public/hitboy/engine.js', import.meta.url), 'utf8'),
 ]);
 
 test('HitBoy Proxy and Scramjet remain distinct active engines', () => {
@@ -154,7 +155,6 @@ test('BareMux ping starts the transferred SharedWorker port before probing', () 
 });
 
 test('HitBoy WebSocket proxy reuses a direct SharedWorker BareMux client', () => {
-  const engine = require('node:fs').readFileSync(new URL('../public/hitboy/engine.js', import.meta.url), 'utf8');
   assert.match(engine, /new BareMux\.BareClient\(originBase \+ 'baremux\/worker\.js'\)/);
   assert.match(engine, /var hbSocketClient = null/);
 });
