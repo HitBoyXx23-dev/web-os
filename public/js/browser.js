@@ -18,7 +18,7 @@ const WebProxy = {
         if (/(^|\.)youtube\.com$/.test(h) || h === 'youtu.be' || h === 'music.youtube.com') return 'scramjet';
         if (/(^|\.)pornhub\.com$/.test(h)) return 'scramjet';
         if (/retrora\.(lol|org)$/.test(h)) return 'scramjet';
-        if (h.endsWith('quenq.com') || /^(vel\.gg|nfscrb\.xyz|nfsu2\.xyz|outbreakweb\.com|eaglercraft\.com)$/.test(h)) return 'scramjet';
+        if (h.endsWith('quenq.com') || /^(vel\.gg|nfscrb\.xyz|nfsu2\.xyz|outbreakweb\.com|eaglercraft\.com|wasm\.rip|webports\.org|playgta5\.com|inxanitylabs\.com)$/.test(h)) return 'scramjet';
         if (/\.(github\.io|pages\.dev)$/.test(h)) return 'scramjet';
       } catch (e) {}
     }
@@ -98,7 +98,7 @@ const WebProxy = {
     if (this._connection) return Promise.resolve(this._connection);
     if (this._bareMuxPending) return this._bareMuxPending;
     const promise = (async () => {
-      const workerUrl = BASE + 'baremux/worker.js?v=hb-baremux-ping-1';
+      const workerUrl = BASE + 'baremux/worker.js?v=hb-baremux-ping-2';
       const workerCheck = new AbortController();
       const workerTimer = setTimeout(() => workerCheck.abort(), 5000);
       try {
