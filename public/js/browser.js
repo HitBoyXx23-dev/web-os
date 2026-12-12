@@ -600,7 +600,7 @@ function BrowserApp(body, win, opts = {}) {
     const wrap = t.el.firstChild;
     const f = document.createElement('iframe');
     f.dataset.engine = t.engine || '';
-    f.setAttribute('allow', 'autoplay; fullscreen; clipboard-write; gamepad; encrypted-media');
+    f.setAttribute('allow', 'autoplay; fullscreen; clipboard-write; gamepad; encrypted-media; cross-origin-isolated');
     f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-pointer-lock allow-downloads allow-presentation');
     f.setAttribute('allowfullscreen', ''); f.src = src; wrap.appendChild(f); t.frame = f;
     applyZoom(t);
