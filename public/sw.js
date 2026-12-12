@@ -9,8 +9,8 @@ importScripts('hitboy/engine.js');
 const { ScramjetServiceWorker } = $scramjetLoadWorker();
 const scramjet = new ScramjetServiceWorker();
 
-const BUILD = 'novaos-v50';
-const CACHE = 'novaos-v50';
+const BUILD = 'novaos-v51';
+const CACHE = 'novaos-v51';
 const CACHE_MAX_ENTRIES = 180;
 const BASE = new URL('./', self.location).pathname;
 // Small core needed to boot offline, including the HitBoy rewriter; everything else is cached the first time it's used.
@@ -30,11 +30,10 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
   await self.clients.claim();
 })()));
 
-// Pages under vm/ubuntu24/ need cross-origin isolation (SharedArrayBuffer). Static hosts can't set
-// headers, so add them here; it's a no-op where the server already sends them.
-const ISOLATED = BASE + 'vm/ubuntu24/';
+// Preserve cross-origin isolation on same-origin document navigations, including
+// service-worker cache hits. Vercel also sends these headers at the CDN layer.
 function isolate(req, res) {
-  if (!new URL(req.url).pathname.startsWith(ISOLATED) || res.type === 'opaque') return res;
+  if (req.mode !== 'navigate' || res.type === 'opaque') return res;
   const h = new Headers(res.headers);
   h.set('Cross-Origin-Opener-Policy', 'same-origin');
   h.set('Cross-Origin-Embedder-Policy', 'require-corp');
@@ -171,7 +170,7 @@ self.addEventListener('fetch', event => {
         return shield(event, await scramjet.fetch(event));
       }
       if (url.pathname.startsWith(BASE + 'api/')) return fetch(event.request);
-      if (url.pathname.startsWith(ISOLATED) && url.pathname.includes('/image/')) return isolate(event.request, await fetch(event.request));
+      if (url.pathname.includes('/image/')) return fetch(event.request);
       if (proxyPath(url.pathname)) return new Response('There was an error loading this page.', { status: 502, headers: { 'content-type': 'text/plain; charset=utf-8' } });
       if (event.request.method === 'GET' && !url.pathname.endsWith('/wisp/')) return isolate(event.request, await shell(event.request));
       return fetch(event.request);
