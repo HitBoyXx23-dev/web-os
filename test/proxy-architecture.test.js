@@ -49,7 +49,7 @@ test('Assistant redesign is loaded with a cache-busted URL and registered as an 
 
 
 test('service worker migration uses a version handshake and waits for control', () => {
-  assert.match(sw, /const BUILD = 'novaos-v47'/);
+  assert.match(sw, /const BUILD = 'novaos-v48'/);
   assert.match(sw, /hitboy:version/);
   assert.match(os, /hitboyWorkerVersion/);
   assert.ok(os.includes('novaos.sw-migration.'));
@@ -65,12 +65,14 @@ test('Assistant fills the native window body without nested page scrolling', () 
 
 
 test('HitBoy and Scramjet use BareMux official service-worker port discovery', () => {
-  assert.match(sw, /function sharedBareClient\(\)/);
-  assert.match(sw, /scramjet\.client = new BareMux\.BareClient\(\)/);
-  assert.match(sw, /const client = sharedBareClient\(\)/);
+  assert.match(browser, /prepareBareMux\(\)/);
+  assert.match(os, /await WebProxy\.prepareBareMux\(\)/);
+  assert.match(sw, /const client = scramjet\.client/);
+  assert.equal(sw.includes('sharedBareClient'), false);
   assert.equal(sw.includes('hitboy:request-baremux-port'), false);
   assert.equal(sw.includes('function pingBareMuxPort'), false);
   assert.equal(sw.includes('async function hitboyClient()'), false);
+  assert.match(browser, /await this\.prepareBareMux\(\);[\s\S]*?await navigator\.serviceWorker\.register/);
   assert.match(browser, /new BareMux\.BareMuxConnection\(workerUrl\)/);
 });
 
@@ -141,8 +143,8 @@ test('BareMux native sendMessage handshake runs before transport initialization'
   assert.ok(browser.includes('await conn.getTransport()'));
   assert.equal(browser.includes('pingBareMux(conn'), false);
   assert.ok(browser.includes('The BareMux worker responded, but transport setup did not finish'));
-  assert.ok(index.includes('js/browser.js?v=proxy-baremux-standard-4'));
-  assert.ok(sw.includes("const BUILD = 'novaos-v47'"));
+  assert.ok(index.includes('js/browser.js?v=proxy-baremux-ordered-5'));
+  assert.ok(sw.includes("const BUILD = 'novaos-v48'"));
 });
 
 
@@ -156,8 +158,8 @@ test('Assistant is removed from persisted pins without changing the original tas
 test('BareMux worker asset is checked before SharedWorker initialization and cache is refreshed', () => {
   assert.match(browser, /fetch\(workerUrl, \{ cache: 'no-store'/);
   assert.match(browser, /BareMux worker script is unavailable at/);
-  assert.match(index, /browser\.js\?v=proxy-baremux-standard-4/);
+  assert.match(index, /browser\.js\?v=proxy-baremux-ordered-5/);
   assert.match(index, /shells\.js\?v=taskbar-cleanup-1/);
   assert.match(index, /os\.js\?v=taskbar-cleanup-1/);
-  assert.match(sw, /const BUILD = 'novaos-v47'/);
+  assert.match(sw, /const BUILD = 'novaos-v48'/);
 });
