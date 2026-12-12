@@ -1004,9 +1004,7 @@ select option { background: var(--surface-2); color: var(--text); }
   position: absolute !important;
   inset: 0 !important;
 }
-.win.browser-game-fullscreen .page-zoom iframe,
-.win.browser-game-fullscreen .page-zoom iframe:fullscreen,
-.win.browser-game-fullscreen .page-zoom iframe:-webkit-full-screen {
+.win.browser-game-fullscreen .page-zoom iframe {
   position: absolute !important;
   inset: 0 !important;
   width: 100% !important;
@@ -1018,4 +1016,12 @@ select option { background: var(--surface-2); color: var(--text); }
   padding: 0 !important;
   transform: none !important;
   background: #000 !important;
+}
+.win.browser-game-fullscreen .page-zoom iframe:fullscreen,
+.win.browser-game-fullscreen .page-zoom iframe:-webkit-full-screen {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
 }
