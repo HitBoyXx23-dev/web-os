@@ -287,7 +287,11 @@ function BrowserApp(body, win, opts = {}) {
   };
   const showFailNotice = (t, url, plain) => {
     const other = (t.engine || WebProxy.engineFor(url)) === 'scramjet' ? 'hitboy' : 'scramjet';
+    clearTimeout(t.loadTimer); clearTimeout(t.blankTimer);
+    t.loading = false;
+    t.frame?.remove();
     t.frame = null;
+    if (t === cur) loading(false);
     t.el.innerHTML = `<div class="notice"><h3>Page did not load</h3><p class="muted">The proxy could not fetch this site. Try again, switch engines, or load without the proxy.</p>
       ${plain ? `<p class="small muted">${esc(String(plain).slice(0, 200))}</p>` : ''}
       <div class="row"><button class="primary" data-act="retry">Try again</button><button data-act="other">Open with ${engineName(other)}</button><button data-act="direct">Load without proxy</button></div></div>`;
@@ -315,8 +319,8 @@ function BrowserApp(body, win, opts = {}) {
   const homeHtml = () => {
     const engine = (SEARCH_ENGINES[OS.cfg.search] || SEARCH_ENGINES.duckduckgo)[0];
     const recent = (OS.cfg.history || []).slice(0, 10);
-    const recentBlock = recent.length ? `<div class="nt-recent"><p class="small muted">Recent</p><div class="nt-recent-list">${recent.map(h =>
-      `<button type="button" class="ghost small" data-url="${esc(h.url)}" title="${esc(h.url)}">${esc((h.title || hostOf(h.url)).slice(0, 42))}</button>`).join('')}</div></div>` : '';
+    const recentBlock = recent.length ? `<div class="nt-recent"><div class="nt-recent-head"><p class="small muted">Recent</p><button type="button" class="ghost small" data-clear-recent>Clear all</button></div><div class="nt-recent-list">${recent.map(h =>
+      `<div class="nt-recent-item"><button type="button" class="ghost small" data-url="${esc(h.url)}" title="${esc(h.url)}">${esc((h.title || hostOf(h.url)).slice(0, 42))}</button><button type="button" class="nt-recent-remove" data-remove-recent="${esc(h.url)}" title="Remove from recent" aria-label="Remove ${esc(h.title || hostOf(h.url))}">×</button></div>`).join('')}</div></div>` : '';
     return `<div class="newtab-page"><div class="nt-brand"><span style="color:var(--accent)">${document.getElementById('mark-tpl').innerHTML.replace('class="mark"', 'class="mark" style="width:30px;height:30px"')}</span>${esc(engine)}</div>
     <div class="nt-q">${glyph('search', 18)}<input placeholder="Search with ${esc(engine)} or type an address" spellcheck="false"></div>
     <div class="shortcuts">${[...QUICK_LINKS, ...(OS.cfg.bookmarks || []).map(b => ({ name: b.title, url: b.url }))].slice(0, 16).map(l =>
@@ -419,7 +423,23 @@ function BrowserApp(body, win, opts = {}) {
     const q = t.el.querySelector('.nt-q input');
     q.onkeydown = e => e.key === 'Enter' && q.value.trim() && navigate(t, toUrl(q.value));
     t.el.querySelector('.shortcuts').onclick = e => { const c = e.target.closest('[data-url]'); if (c) navigate(t, c.dataset.url); };
-    t.el.querySelector('.nt-recent-list')?.addEventListener('click', e => { const b = e.target.closest('[data-url]'); if (b) navigate(t, b.dataset.url); });
+    t.el.querySelector('.nt-recent-list')?.addEventListener('click', e => {
+      const remove = e.target.closest('[data-remove-recent]');
+      if (remove) {
+        e.preventDefault(); e.stopPropagation();
+        const url = remove.dataset.removeRecent;
+        OS.set({ history: (OS.cfg.history || []).filter(h => h.url !== url) });
+        remove.closest('.nt-recent-item')?.remove();
+        if (!t.el.querySelector('.nt-recent-list')?.children.length) t.el.querySelector('.nt-recent')?.remove();
+        return;
+      }
+      const b = e.target.closest('[data-url]');
+      if (b) navigate(t, b.dataset.url);
+    });
+    t.el.querySelector('[data-clear-recent]')?.addEventListener('click', () => {
+      OS.set({ history: [] });
+      t.el.querySelector('.nt-recent')?.remove();
+    });
     if (proxyOn()) OS.proxyStatus().then(([ok, m]) => { const s = t.el.querySelector('.nt-status'); if (s) { s.textContent = m; s.previousElementSibling.className = 'dot ' + (ok ? 'ok' : 'bad'); } });
     if (t === cur) { u.value = ''; renderTabs(); renderBookmarks(); setTimeout(() => q.focus()); }
   };
@@ -558,6 +578,8 @@ function BrowserApp(body, win, opts = {}) {
   // 'page' opens a YouTube watch page and leaves it there, 'ytpage' is the same load used before the file fallback.
   const navigate = async (t, url, retry, force) => {
     clearTimeout(t.suspendTimer);
+    clearTimeout(t.loadTimer); clearTimeout(t.blankTimer);
+    t.frame?.remove(); t.frame = null;
     t.suspended = false;
     if (!retry) t.retried = false;
     if (force !== 'ytpage') { t.ytCtl?.abort(); t.ytCtl = null; }
@@ -602,16 +624,21 @@ function BrowserApp(body, win, opts = {}) {
     f.dataset.engine = t.engine || '';
     f.setAttribute('allow', 'autoplay; fullscreen; clipboard-write; gamepad; encrypted-media; cross-origin-isolated');
     f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-pointer-lock allow-downloads allow-presentation');
-    f.setAttribute('allowfullscreen', ''); f.src = src; wrap.appendChild(f); t.frame = f;
+    // The allow attribute already grants fullscreen; the legacy boolean attribute
+    // is redundant and triggers Chromium's "allow takes precedence" warning.
+    f.src = src; wrap.appendChild(f); t.frame = f;
     applyZoom(t);
-    const failTimer = !direct && setTimeout(() => {
-      if (!t.frame) return;
+    t.loadTimer = !direct && setTimeout(() => {
+      if (t.frame !== f || !t.loading) return;
       let plain = '';
       try { plain = f.contentDocument?.body?.innerText?.trim() || ''; } catch (e) {}
-      if (/^There was an error loading|^The model is busy/i.test(plain) || (plain.length < 80 && /error/i.test(plain))) showFailNotice(t, url, plain);
-    }, 22000);
+      showFailNotice(t, url, plain || 'The proxy did not finish loading this page.');
+    }, 20000);
+    f.onerror = () => {
+      if (t.frame === f) showFailNotice(t, url, 'The browser could not load the proxied page.');
+    };
     f.onload = () => {
-      clearTimeout(failTimer);
+      clearTimeout(t.loadTimer);
       // The proxy rewrites remote pages onto this origin, so install the guard from
       // the parent even when the remote site's CSP blocks inline injected scripts.
       try {
@@ -647,8 +674,32 @@ function BrowserApp(body, win, opts = {}) {
       }
       if (t === cur) { u.value = t.url; renderBookmarks(); renderPx(); renderOmniSite(); } renderTabs();
       if (!t.private) addHistory(t.url, t.title);
+      // Some proxy failures resolve as a successful but completely empty document.
+      // Give SPA/game bootstraps time to mount before presenting recovery actions.
+      if (!direct) t.blankTimer = setTimeout(() => {
+        if (t.frame !== f || !tabs.includes(t)) return;
+        try {
+          const doc = f.contentDocument, pageBody = doc?.body;
+          if (!pageBody) return showFailNotice(t, url, 'The proxy returned an empty document.');
+          const visibleContent = pageBody.innerText?.trim() ||
+            pageBody.querySelector('canvas,video,iframe,svg,img,object,embed,main,[role="main"]') ||
+            pageBody.children.length > 1 ||
+            (pageBody.innerHTML || '').trim().length > 1200;
+          if (!visibleContent) showFailNotice(t, url, 'The site returned a blank page. Try the other proxy engine or load it directly.');
+        } catch (e) {}
+      }, 9000);
     };
   };
+  const onProxyEngineChange = e => {
+    if (!cur?.url) return;
+    // Apply engine/transport changes to the current tab instead of opening a new one.
+    const requested = e.detail?.engine;
+    const force = !proxyOn() ? 'direct' : (WebProxy.ENGINES[requested] ? requested : undefined);
+    navigate(cur, cur.url, true, force);
+  };
+  window.addEventListener('hitboy:proxy-engine-change', onProxyEngineChange);
+  win.cleanup.push(() => window.removeEventListener('hitboy:proxy-engine-change', onProxyEngineChange));
+
   const addHistory = (url, title) => {
     const h = (OS.cfg.history || []).filter(x => x.url !== url); h.unshift({ url, title, at: Date.now() }); OS.set({ history: h.slice(0, 100) });
   };
@@ -707,6 +758,7 @@ function BrowserApp(body, win, opts = {}) {
     OS.menu($('#ctx-menu'), [
       ['trash', 'Clear browsing history', () => {
         OS.set({ history: [] });
+        tabs.filter(t => !t.url).forEach(home);
         OS.toast('Browsing history cleared.');
       }],
       ...(items.length ? ['-', ...items.map(h => ['web', (h.title || hostOf(h.url)).slice(0, 36), () => navigate(cur, h.url)])] : ['-', ['web', 'No recent pages', () => {}]]),
