@@ -19,6 +19,11 @@ const OS = {
   user: 'user', account: null, cfg: {}, notes: [], afterLogin: null,
   load() {
     try { this.cfg = JSON.parse(localStorage.getItem('novaos.cfg')) || {}; } catch (e) { this.cfg = {}; }
+    // Remove the Assistant from saved dock/taskbar pins without changing the order of other apps.
+    if (Array.isArray(this.cfg.dock) && this.cfg.dock.includes('assistant')) {
+      this.cfg.dock = this.cfg.dock.filter(id => id !== 'assistant');
+      try { localStorage.setItem('novaos.cfg', JSON.stringify(this.cfg)); } catch (e) {}
+    }
     // Earlier setup builds accidentally enabled GRUB by default. Migrate only
     // configurations that never explicitly chose a boot-menu preference.
     if (this.cfg.setupDone && this.cfg.bootMenuConfigured !== true) {

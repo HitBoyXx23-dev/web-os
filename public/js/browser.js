@@ -126,7 +126,21 @@ const WebProxy = {
     let timer;
     try {
       this._auto = await this.pickRelay();
-      const conn = this._connection || (this._connection = new BareMux.BareMuxConnection(BASE + 'baremux/worker.js'));
+      const workerUrl = BASE + 'baremux/worker.js';
+      // Fail quickly with the actual static-asset problem instead of letting SharedWorker
+      // startup sit until the browser's generic 12-second initialization timeout.
+      const workerCheck = new AbortController();
+      const workerTimer = setTimeout(() => workerCheck.abort(), 5000);
+      try {
+        const response = await fetch(workerUrl, { cache: 'no-store', credentials: 'same-origin', signal: workerCheck.signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const contentType = response.headers.get('content-type') || '';
+        if (!/(javascript|ecmascript)/i.test(contentType)) throw new Error(`unexpected content type "${contentType || 'missing'}"`);
+      } catch (error) {
+        const reason = error.name === 'AbortError' ? 'request timed out' : error.message;
+        throw new Error(`BareMux worker script is unavailable at ${workerUrl} (${reason}). Check the deployment's public/baremux/worker.js asset and JavaScript MIME type.`);
+      } finally { clearTimeout(workerTimer); }
+      const conn = this._connection || (this._connection = new BareMux.BareMuxConnection(workerUrl));
       // Verify the worker itself before asking it to import a transport. This separates
       // SharedWorker startup failures from slow or failed transport-module loading.
       await this.pingBareMux(conn);
