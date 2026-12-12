@@ -51,11 +51,6 @@
   },
   {
     "cat": "Webports",
-    "name": "GTA Vice City (Quenq)",
-    "url": "https://quenq.com/apps/vice-city/"
-  },
-  {
-    "cat": "Webports",
     "name": "Hill Climb Racing (Quenq)",
     "url": "https://quenq.com/apps/hill-climb-racing/"
   },
@@ -131,12 +126,27 @@
   },
   {
     "cat": "Webports",
-    "name": "Geometry Dash (WASM, experimental)",
-    "url": "https://yoylecakefake.github.io/geometrydash/"
+    "name": "GTA V (GTA5 87G)",
+    "url": "https://gta5-87g.pages.dev/"
   },
   {
     "cat": "Webports",
-    "name": "GTA V (experimental WebAssembly)",
-    "url": "https://hammadshakeelai.github.io/gta5-web/"
+    "name": "GTA V (PlayGTA5)",
+    "url": "https://playgta5.com/"
+  },
+  {
+    "cat": "Webports",
+    "name": "Inxanity Labs Games",
+    "url": "https://www.inxanitylabs.com/games"
+  },
+  {
+    "cat": "Webports",
+    "name": "WebPorts (WASM.RIP)",
+    "url": "https://wasm.rip/https://webports.org/"
+  },
+  {
+    "cat": "Webports",
+    "name": "Genizy Web Port Collection",
+    "url": "https://github.com/genizy/web-port"
   }
 ]
