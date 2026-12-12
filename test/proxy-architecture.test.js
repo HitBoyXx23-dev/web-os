@@ -166,7 +166,7 @@ test('BareMux native sendMessage handshake runs before transport initialization'
   assert.ok(browser.includes('await conn.getTransport()'));
   assert.equal(browser.includes('pingBareMux(conn'), false);
   assert.ok(browser.includes('The BareMux worker responded, but transport setup did not finish'));
-  assert.ok(index.includes('js/browser.js?v=proxy-stack-v13'));
+  assert.ok(index.includes('js/browser.js?v=proxy-stack-v14'));
   assert.ok(sw.includes("const BUILD = 'novaos-v53'"));
 });
 
@@ -181,7 +181,7 @@ test('Assistant is removed from persisted pins without changing the original tas
 test('BareMux worker asset is checked before SharedWorker initialization and cache is refreshed', () => {
   assert.match(browser, /fetch\(workerUrl, \{ cache: 'no-store'/);
   assert.match(browser, /BareMux worker script is unavailable at/);
-  assert.match(index, /browser\.js\?v=proxy-stack-v13/);
+  assert.match(index, /browser\.js\?v=proxy-stack-v14/);
   assert.match(index, /shells\.js\?v=taskbar-controls-1/);
   assert.match(index, /os\.js\?v=taskbar-controls-1/);
   assert.match(sw, /const BUILD = 'novaos-v53'/);
@@ -227,6 +227,6 @@ test('Embedded browser fullscreen removes zoom transforms and fills the viewport
   assert.match(css, /\.browser-game-fullscreen \.toolbar/);
   assert.match(css, /\.browser-game-fullscreen \.tabs/);
   assert.match(css, /iframe:fullscreen,[\s\S]*?position: fixed !important/);
-  assert.match(index, /browser\.js\?v=proxy-stack-v13/);
+  assert.match(index, /browser\.js\?v=proxy-stack-v14/);
   assert.match(index, /css\/os\.css\?v=browser-fullscreen-3/);
 });
