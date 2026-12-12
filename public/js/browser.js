@@ -98,7 +98,7 @@ const WebProxy = {
     if (this._connection) return Promise.resolve(this._connection);
     if (this._bareMuxPending) return this._bareMuxPending;
     const promise = (async () => {
-      const workerUrl = BASE + 'baremux/worker.js';
+      const workerUrl = BASE + 'baremux/worker.js?v=hb-baremux-ping-1';
       const workerCheck = new AbortController();
       const workerTimer = setTimeout(() => workerCheck.abort(), 5000);
       try {
@@ -110,7 +110,35 @@ const WebProxy = {
         const reason = error.name === 'AbortError' ? 'request timed out' : error.message;
         throw new Error(`BareMux worker script is unavailable at ${workerUrl} (${reason}). Check the deployment's public/baremux/worker.js asset and JavaScript MIME type.`);
       } finally { clearTimeout(workerTimer); }
-      if (!this._connection) this._connection = new BareMux.BareMuxConnection(workerUrl);
+      if (!this._connection) {
+        const connection = new BareMux.BareMuxConnection(workerUrl);
+        // BareMux v2 retries a dead SharedWorker port recursively. Probe it once here
+        // so a blocked or non-starting worker produces a useful error instead of a log storm.
+        const port = connection.getInnerPort();
+        const channel = new MessageChannel();
+        await new Promise((resolve, reject) => {
+          let settled = false;
+          const finish = error => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            channel.port1.onmessage = null;
+            channel.port1.close();
+            if (error) reject(error); else resolve();
+          };
+          const timer = setTimeout(() => finish(new Error(
+            'BareMux SharedWorker started but did not answer its ping. Check browser SharedWorker support, worker-src CSP, and extensions that block workers.'
+          )), 5000);
+          channel.port1.onmessage = event => {
+            if (event.data?.type === 'pong') finish();
+            else if (event.data?.type === 'error') finish(new Error('BareMux SharedWorker ping failed: ' + (event.data.error || 'unknown worker error')));
+          };
+          channel.port1.start?.();
+          try { port.postMessage({ message: { type: 'ping' }, port: channel.port2 }, [channel.port2]); }
+          catch (error) { finish(new Error('Could not message the BareMux SharedWorker: ' + error.message)); }
+        });
+        this._connection = connection;
+      }
       return this._connection;
     })().finally(() => { this._bareMuxPending = null; });
     this._bareMuxPending = promise;
