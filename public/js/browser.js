@@ -614,7 +614,23 @@ function BrowserApp(body, win, opts = {}) {
       clearTimeout(failTimer);
       // The proxy rewrites remote pages onto this origin, so install the guard from
       // the parent even when the remote site's CSP blocks inline injected scripts.
-      try { f.contentDocument?.addEventListener('contextmenu', e => e.preventDefault(), true); } catch (e) {}
+      try {
+        const frameDoc = f.contentDocument;
+        frameDoc?.addEventListener('contextmenu', e => e.preventDefault(), true);
+        // Proxied pages share this origin, so observe fullscreen changes inside
+        // the game's own document as well as the outer browser document.
+        const syncFrameFullscreen = () => {
+          const innerFullscreen = frameDoc?.fullscreenElement || frameDoc?.webkitFullscreenElement;
+          if (innerFullscreen && t === cur) {
+            win.el.classList.add('browser-game-fullscreen');
+            t.el.classList.add('game-fullscreen');
+          } else {
+            onBrowserFullscreenChange();
+          }
+        };
+        frameDoc?.addEventListener('fullscreenchange', syncFrameFullscreen);
+        frameDoc?.addEventListener('webkitfullscreenchange', syncFrameFullscreen);
+      } catch (e) {}
       if (t.restoreScroll) {
         const [sx, sy] = t.restoreScroll;
         t.restoreScroll = null;
@@ -721,7 +737,7 @@ function BrowserApp(body, win, opts = {}) {
   // promotes that iframe to the fullscreen top layer; track it so window chrome
   // and zoom controls can stay out of the way and restore cleanly on Escape.
   const onBrowserFullscreenChange = () => {
-    const active = document.fullscreenElement;
+    const active = document.fullscreenElement || document.webkitFullscreenElement;
     const gameTab = tabs.find(t => t.frame && (active === t.frame || t.frame.contains(active)));
     win.el.classList.toggle('browser-game-fullscreen', !!gameTab);
     for (const t of tabs) t.el?.classList.toggle('game-fullscreen', t === gameTab);
