@@ -63,3 +63,7 @@ test('Vercel build regenerates the curated games and app catalogs from source li
   const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
   assert.equal(config.buildCommand, 'npm run games && npm run apps');
 });
+
+test('Retired GTA V port is absent from curated catalog', () => {
+  assert.doesNotMatch(catalog, /hammadshakeelai\.github\.io\/gta5-web/);
+});
