@@ -66,17 +66,17 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
   body.innerHTML = `<div class="ai-shell">
     <aside class="ai-sidebar">
       <div class="ai-brand"><span class="ai-brand-mark">✳</span><span>Web-OS <b>Assistant</b></span></div>
-      <button class="ai-new" data-a="new">${glyph('plus', 15)}<span>New chat</span><kbd>⌘ K</kbd></button>
+      <button class="ai-new" data-a="new">${glyph('plus', 15)}<span>New chat</span><kbd>Ctrl K</kbd></button>
       <div class="ai-side-label">Workspace</div>
-      <button class="ai-side-link on" type="button"><span>◫</span> Chats</button>
+      <button class="ai-side-link on" type="button" data-a="chats"><span>◫</span> Chats</button>
       <button class="ai-side-link" type="button" data-a="settings"><span>⚙</span> Models & tools</button>
       <div class="ai-side-label ai-history-label">Recent</div>
-      <nav class="ai-chat-list"></nav>
+      <input class="ai-chat-search" type="search" placeholder="Search chats" aria-label="Search conversations"><nav class="ai-chat-list"></nav>
       <div class="ai-side-foot"><span class="ai-avatar">HB</span><span><b>HitBoy Web-OS</b><small>Personal workspace</small></span></div>
     </aside>
     <section class="ai-main">
-      <header class="ai-head"><div class="ai-head-title"><b>Assistant</b><span class="ai-who small muted"></span></div><span class="grow"></span>
-        <button class="ai-model-trigger" data-a="settings" title="Choose a model">${glyph('settings', 14)}<span>Model</span></button>
+      <header class="ai-head"><button type="button" class="icon-btn" data-a="sidebar" aria-label="Toggle chat sidebar">☰</button><div class="ai-head-title"><b>Assistant</b><span class="ai-who small muted"></span></div><span class="grow"></span>
+        <button class="ai-model-trigger" data-a="settings" title="Choose a model">${glyph('settings', 14)}<span class="ai-model-name">Model</span></button>
         <button class="ghost small ai-new-mobile" data-a="new" title="New chat">${glyph('plus', 15)}</button>
       </header>
       <div class="ai-settings hidden"></div><div class="ai-log"></div>
@@ -84,8 +84,8 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
         <div class="ai-composer-wrap"><div class="ai-compose">
           <button type="button" class="icon-btn" data-a="file" title="Attach an image">${glyph('image')}</button>
           <input class="ai-file" type="file" accept="image/*" multiple hidden>
-          <textarea rows="1" placeholder="Message Assistant…"></textarea>
-          <button class="primary ai-send-button" data-a="send" title="Send message">${glyph('up', 16)}</button>
+          <textarea aria-label="Message Assistant" rows="1" placeholder="Message Assistant…"></textarea>
+          <button class="primary ai-send-button" data-a="send" aria-label="Send message" title="Send message">${glyph('up', 16)}</button>
         </div><div class="ai-compose-hint">Enter to send · Shift + Enter for a new line</div></div>
       </form>
     </section>
@@ -111,8 +111,9 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
   const renderChatList = () => {
     const nav = $a('.ai-chat-list');
     if (!nav) return;
-    nav.innerHTML = chats.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(c =>
-      `<button class="ai-chat-item ${c.id === activeChatId ? 'active' : ''}" data-chat="${esc(c.id)}" title="${esc(c.title || 'New chat')}"><span class="ai-chat-dot"></span><span>${esc(c.title || 'New chat')}</span></button>`
+    const query = ($a('.ai-chat-search')?.value || '').trim().toLowerCase();
+    nav.innerHTML = chats.filter(c => !query || (c.title || '').toLowerCase().includes(query)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(c =>
+      `<div class="ai-chat-row"><button class="ai-chat-item ${c.id === activeChatId ? 'active' : ''}" data-chat="${esc(c.id)}" title="${esc(c.title || 'New chat')}"><span class="ai-chat-dot"></span><span>${esc(c.title || 'New chat')}</span></button><button type="button" class="ai-chat-delete" data-delete-chat="${esc(c.id)}" aria-label="Delete conversation" title="Delete conversation">×</button></div>`
     ).join('') || '<p class="ai-no-chats">Your conversations will appear here.</p>';
   };
   const save = () => {
@@ -156,6 +157,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
       : c.provider === 'video' ? '· Motion clip · ' + modelName(c)
       : c.provider === 'site' ? '· ' + modelName(c) + ' on this site'
       : '· ' + modelName(c) + ' on this device';
+    $a('.ai-model-name').textContent = c.provider === 'claude' ? 'Claude' : modelName(c);
     ta.placeholder = c.provider === 'image' ? 'Describe an image…' : c.provider === 'video' ? 'Describe a scene to animate…' : 'Message Assistant…';
   };
   const mediaHtml = m => {
@@ -217,7 +219,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
         <p class="small muted">Uses Claude Opus 5.5. Get a key at console.anthropic.com. The key is stored only in this browser. Usage is billed to your Anthropic account. Attached pictures are sent with the message so Claude can see them.</p>`}`;
   };
   const push = (role, content) => { msgs.push({ role, content }); draw(); return msgs[msgs.length - 1]; };
-  const setBusy = b => { busy = b; $a('[data-a=send]').textContent = b ? 'Stop' : 'Send'; };
+  const setBusy = b => { busy = b; const btn = $a('[data-a=send]'); btn.innerHTML = b ? '<span class="ai-stop-square"></span>' : glyph('up', 16); btn.title = b ? 'Stop response' : 'Send message'; btn.setAttribute('aria-label', btn.title); $a('.ai-shell').classList.toggle('ai-busy', b); };
 
   const runLocal = async (out, render) => {
     if (msgs.at(-2)?.images?.length) throw new Error('This model runs on this device and cannot see pictures. Switch to Claude, or describe the picture for Image or Video.');
@@ -337,7 +339,8 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     const el = () => log.lastElementChild;
     const render = () => {
       if (currentRequest !== requestId || !el()) return;
-      el().innerHTML = aiMd(out.content || '…');
+      const content = el().querySelector('.ai-msg-content');
+      if (content) content.innerHTML = aiMd(out.content || '…');
       log.scrollTop = 1e9;
     };
     try {
@@ -359,6 +362,21 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
 
   body.onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
+    if (a === 'sidebar') $a('.ai-shell').classList.toggle('ai-sidebar-hidden');
+    if (a === 'chats') { $a('.ai-settings').classList.add('hidden'); $a('.ai-shell').classList.remove('ai-sidebar-hidden'); }
+    const del = e.target.closest('[data-delete-chat]');
+    if (del) {
+      if (busy) return OS.toast('Stop the response before deleting a chat.');
+      if (!confirm('Delete this conversation?')) return;
+      const id = del.dataset.deleteChat;
+      chats = chats.filter(c => c.id !== id);
+      if (id === activeChatId) {
+        const next = chats[0];
+        if (!next) { newConversation(); return; }
+        activeChatId = next.id; msgs = next.messages.slice(-40);
+      }
+      save(); draw(); return;
+    }
     if (a === 'new') {
       save();
       requestId++;
@@ -396,6 +414,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     }
     const i = e.target.closest('[data-idea]'); if (i) send(i.dataset.idea);
   };
+  $a('.ai-chat-search').oninput = renderChatList;
   body.onchange = e => {
     if (e.target.name === 'aim') { localStorage.setItem('novaos.aiModel', e.target.value); who(); }
     if (e.target.classList.contains('ai-motion')) localStorage.setItem('novaos.aiMotion', e.target.value);
@@ -416,8 +435,8 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
   $a('.ai-send').ondrop = e => { e.preventDefault(); addFiles([...e.dataTransfer.files]); };
   $a('.ai-send').onsubmit = e => { e.preventDefault(); if (busy) return; const t = ta.value; ta.value = ''; ta.style.height = ''; send(t); };
   ta.onpaste = e => { const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/')); if (files.length) { e.preventDefault(); addFiles(files); } };
-  ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $a('.ai-send').requestSubmit(); } };
+  ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $a('.ai-send').requestSubmit(); } };
   ta.oninput = () => { ta.style.height = ''; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; };
-  win.cleanup.push(() => { save(); body.removeEventListener('keydown', onAssistantKey); abort?.(); engine?.unload?.(); mediaUrls.splice(0).forEach(u => URL.revokeObjectURL(u)); });
+  win.cleanup.push(() => { requestId++; save(); pending.splice(0).forEach(p => URL.revokeObjectURL(p.url)); body.removeEventListener('keydown', onAssistantKey); abort?.(); engine?.unload?.(); mediaUrls.splice(0).forEach(u => URL.revokeObjectURL(u)); });
   who(); draw(); setTimeout(() => ta.focus());
 } };
