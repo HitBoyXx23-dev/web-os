@@ -9,8 +9,8 @@ importScripts('hitboy/engine.js');
 const { ScramjetServiceWorker } = $scramjetLoadWorker();
 const scramjet = new ScramjetServiceWorker();
 
-const BUILD = 'novaos-v54';
-const CACHE = 'novaos-v54';
+const BUILD = 'novaos-v55';
+const CACHE = 'novaos-v55';
 const CACHE_MAX_ENTRIES = 180;
 const BASE = new URL('./', self.location).pathname;
 // Small core needed to boot offline, including the HitBoy rewriter; everything else is cached the first time it's used.
@@ -162,13 +162,13 @@ self.addEventListener('fetch', event => {
         if (target && blockedHost(target.hostname) && !mediaHost(target.hostname) && !videoSite) return new Response(null, { status: 204 });
       }
       if (url.pathname.startsWith(BASE + 'hb/')) {
-        try { return isolate(event.request, shield(event, await hitboyFetch(event))); }
-        catch (err) { return new Response('There was an error loading this page.', { status: 502, headers: { 'content-type': 'text/plain; charset=utf-8' } }); }
+        try { return isolate(event.request, await shield(event, await hitboyFetch(event))); }
+        catch (err) { console.error('[HitBoy proxy]', err); return new Response('There was an error loading this page.', { status: 502, headers: { 'content-type': 'text/plain; charset=utf-8' } }); }
       }
-      await scramjet.loadConfig();
-      if (scramjet.route(event)) {
+      if (url.pathname.startsWith(BASE + 'scramjet/')) await scramjet.loadConfig();
+      if (url.pathname.startsWith(BASE + 'scramjet/') && scramjet.route(event)) {
         // Use Scramjet's own BareClient, initialized after the page's official getPort responder.
-        return isolate(event.request, shield(event, await scramjet.fetch(event)));
+        return isolate(event.request, await shield(event, await scramjet.fetch(event)));
       }
       if (url.pathname.startsWith(BASE + 'api/')) return fetch(event.request);
       if (url.pathname.includes('/image/')) return fetch(event.request);
@@ -176,6 +176,7 @@ self.addEventListener('fetch', event => {
       if (event.request.method === 'GET' && !url.pathname.endsWith('/wisp/')) return isolate(event.request, await shell(event.request));
       return fetch(event.request);
     } catch (e) {
+      console.error('[Web-OS service worker]', e);
       if (proxyPath(url.pathname)) return new Response('There was an error loading this page.', { status: 502, headers: { 'content-type': 'text/plain; charset=utf-8' } });
       try { return await fetch(event.request); } catch (err) { return new Response('Offline', { status: 503 }); }
     }
