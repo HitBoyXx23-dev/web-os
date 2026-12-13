@@ -1040,3 +1040,36 @@ select option { background: var(--surface-2); color: var(--text); }
 
 .browser-loading { min-height: 100%; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; background: #0b0d12; color: #f4f4f5; text-align: center; }
 .browser-loading .spinner { width: 28px; height: 28px; border-color: rgba(255,255,255,.18); border-top-color: var(--accent); }
+
+/* Assistant workspace: responsive to the window, not just the screen. */
+.ai-shell { container-type: inline-size; }
+.ai-sidebar { flex-basis: 218px; width: 218px; }
+.ai-shell.ai-sidebar-hidden .ai-sidebar { display: none; }
+.ai-chat-search { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 12px; }
+.ai-chat-row { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.ai-chat-row .ai-chat-item { flex: 1; min-width: 0; }
+.ai-chat-delete { flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-3); }
+.ai-chat-delete:hover { background: var(--surface-3); color: var(--text); }
+.ai-head-title { flex-direction: column; gap: 2px; align-items: flex-start; overflow: hidden; }
+.ai-who { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; }
+.ai-model-trigger { max-width: 180px; flex-shrink: 0; }
+.ai-model-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ai-msg { font-size: 14px; min-width: 0; }
+.ai-msg.assistant { width: 100%; }
+.ai-msg pre { background: var(--surface-2); border: 1px solid var(--line); max-width: 100%; }
+.ai-compose:focus-within { border-color: var(--accent); }
+.ai-stop-square { width: 12px; height: 12px; background: currentColor; border-radius: 2px; }
+.ai-settings { max-height: 48%; }
+.ai-busy .ai-compose { border-color: var(--accent); }
+@container (max-width: 640px) {
+  .ai-sidebar { position: absolute; z-index: 8; inset: 0 auto 0 0; width: 218px; box-shadow: 8px 0 24px #0003; }
+  .ai-shell { position: relative; }
+  .ai-shell:not(.ai-sidebar-hidden) .ai-main { margin-left: 218px; }
+  .ai-head { padding: 8px; }
+  .ai-log { padding: 16px 12px; }
+  .ai-ideas { grid-template-columns: 1fr; }
+  .ai-model-trigger { max-width: 105px; }
+}
+@container (max-width: 460px) {
+  .ai-shell:not(.ai-sidebar-hidden) .ai-main { margin-left: 0; }
+}
