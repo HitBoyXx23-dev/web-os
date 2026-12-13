@@ -30,8 +30,8 @@ test('native browser context menus are blocked and blank desktop clicks do not c
 });
 
 test('Assistant JS and CSS assets use the same cache-busted redesign version', () => {
-  assert.match(index, /css\/os\.css\?v=browser-fullscreen-5/);
-  assert.match(index, /js\/ai\.js\?v=assistant-redesign-5/);
+  assert.match(index, /css\/os\.css\?v=assistant-ui-6/);
+  assert.match(index, /js\/ai\.js\?v=assistant-redesign-6/);
 });
 
 test('service worker and page migration handshake use the same fresh cache version', () => {
