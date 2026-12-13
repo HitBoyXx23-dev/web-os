@@ -15,7 +15,7 @@ const WebProxy = {
     if (url) {
       try {
         const h = new URL(url).hostname.replace(/^www\./, '').replace(/^m\./, '');
-        if (/(^|\.)youtube\.com$/.test(h) || h === 'youtu.be' || h === 'music.youtube.com') return 'scramjet';
+        // Keep the chosen engine for YouTube; the user can explicitly switch engines.
         if (/(^|\.)pornhub\.com$/.test(h)) return 'scramjet';
         if (/retrora\.(lol|org)$/.test(h)) return 'scramjet';
         if (h.endsWith('quenq.com') || /^(vel\.gg|nfscrb\.xyz|nfsu2\.xyz|outbreakweb\.com|eaglercraft\.com|wasm\.rip|webports\.org|playgta5\.com|inxanitylabs\.com)$/.test(h)) return 'scramjet';
@@ -876,7 +876,7 @@ async function proxyTest(out) {
     ['GTA V · 87G', 'https://gta5-87g.pages.dev/'], ['GTA V · PlayGTA5', 'https://playgta5.com/'],
     ['Inxanity Labs', 'https://www.inxanitylabs.com/games'], ['WebPorts', 'https://wasm.rip/https://webports.org/'],
   ].map(([name, url]) => fetchEngineProbe(engine, name, url))));
-  const client = new BareMux.BareClient(BASE + 'baremux/worker.js');
+  const client = new BareMux.BareClient((await WebProxy.prepareBareMux()).getInnerPort());
   const tests = [
     ['Google', 'https://www.google.com/'], ['Wikipedia', 'https://en.wikipedia.org/wiki/Main_Page'],
     ['Discord', 'https://discord.com/'], ['Spotify', 'https://open.spotify.com/'], ['Twitch', 'https://www.twitch.tv/'], ['Poki', 'https://poki.com/'], ['GitHub', 'https://github.com/'],
