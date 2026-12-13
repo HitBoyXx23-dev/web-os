@@ -9,8 +9,8 @@ importScripts('hitboy/engine.js');
 const { ScramjetServiceWorker } = $scramjetLoadWorker();
 const scramjet = new ScramjetServiceWorker();
 
-const BUILD = 'novaos-v55';
-const CACHE = 'novaos-v55';
+const BUILD = 'novaos-v56';
+const CACHE = 'novaos-v56';
 const CACHE_MAX_ENTRIES = 180;
 const BASE = new URL('./', self.location).pathname;
 // Small core needed to boot offline, including the HitBoy rewriter; everything else is cached the first time it's used.
@@ -165,8 +165,13 @@ self.addEventListener('fetch', event => {
         try { return isolate(event.request, await shield(event, await hitboyFetch(event))); }
         catch (err) { console.error('[HitBoy proxy]', err); return new Response('There was an error loading this page.', { status: 502, headers: { 'content-type': 'text/plain; charset=utf-8' } }); }
       }
-      if (url.pathname.startsWith(BASE + 'scramjet/')) await scramjet.loadConfig();
-      if (url.pathname.startsWith(BASE + 'scramjet/') && scramjet.route(event)) {
+      // Scramjet v1 loads the raw WASM binary in its worker, but injects the
+      // same URL as a script in rewritten documents. Its fetch handler converts
+      // that script request into the self.WASM bootstrap.
+      const scramjetRequest = url.pathname.startsWith(BASE + 'scramjet/') ||
+        (url.pathname === BASE + 'scram/scramjet.wasm.wasm' && event.request.destination === 'script');
+      if (scramjetRequest) await scramjet.loadConfig();
+      if (scramjetRequest && scramjet.route(event)) {
         // Use Scramjet's own BareClient, initialized after the page's official getPort responder.
         return isolate(event.request, await shield(event, await scramjet.fetch(event)));
       }
