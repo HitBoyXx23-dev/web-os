@@ -54,7 +54,7 @@ test('Assistant redesign is loaded with a cache-busted URL and registered as an 
 
 
 test('service worker migration uses a version handshake and waits for control', () => {
-  assert.match(sw, /const BUILD = 'novaos-v54'/);
+  assert.match(sw, /const BUILD = 'novaos-v55'/);
   assert.match(sw, /hitboy:version/);
   assert.match(os, /hitboyWorkerVersion/);
   assert.ok(os.includes('novaos.sw-migration.'));
@@ -167,7 +167,7 @@ test('BareMux native sendMessage handshake runs before transport initialization'
   assert.equal(browser.includes('pingBareMux(conn'), false);
   assert.ok(browser.includes('The BareMux worker responded, but transport setup did not finish'));
   assert.ok(index.includes('js/browser.js?v=proxy-stack-v17'));
-  assert.ok(sw.includes("const BUILD = 'novaos-v54'"));
+  assert.ok(sw.includes("const BUILD = 'novaos-v55'"));
 });
 
 
@@ -184,7 +184,7 @@ test('BareMux worker asset is checked before SharedWorker initialization and cac
   assert.match(index, /browser\.js\?v=proxy-stack-v17/);
   assert.match(index, /shells\.js\?v=taskbar-controls-1/);
   assert.match(index, /os\.js\?v=taskbar-controls-1/);
-  assert.match(sw, /const BUILD = 'novaos-v54'/);
+  assert.match(sw, /const BUILD = 'novaos-v55'/);
 });
 
 test('Vercel serves COOP and COEP headers across the whole Web-OS origin', () => {
@@ -209,8 +209,8 @@ test('Taskbar settings expose size, alignment, auto-hide and labels', () => {
 });
 
 test('Proxied iframe navigations receive COEP and the browser grants cross-origin-isolated permission', () => {
-  assert.match(sw, /isolate\(event\.request, shield\(event, await hitboyFetch\(event\)\)\)/);
-  assert.match(sw, /isolate\(event\.request, shield\(event, await scramjet\.fetch\(event\)\)\)/);
+  assert.match(sw, /isolate\(event\.request, await shield\(event, await hitboyFetch\(event\)\)\)/);
+  assert.match(sw, /isolate\(event\.request, await shield\(event, await scramjet\.fetch\(event\)\)\)/);
   assert.match(browser, /encrypted-media; cross-origin-isolated/);
   assert.match(sw, /h\.set\('Cross-Origin-Embedder-Policy', 'credentialless'\)/);
 });
@@ -254,4 +254,9 @@ test('Proxy pages show recovery controls instead of leaving a blank white iframe
   assert.match(css, /\.browser-loading/);
   assert.match(browser, /t\.loadTimer = !direct/);
   assert.match(css, /\.page iframe[^}]*background: #0b0d12/);
+});
+
+ test('both proxy routes await the HTML response before applying isolation headers', () => {
+  assert.ok(sw.includes('isolate(event.request, await shield(event, await hitboyFetch(event)))'));
+  assert.ok(sw.includes('isolate(event.request, await shield(event, await scramjet.fetch(event)))'));
 });
