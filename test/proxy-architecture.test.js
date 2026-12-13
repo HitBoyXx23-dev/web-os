@@ -125,7 +125,7 @@ test('proxy initialization configures transport only once even when startup call
 });
 
 test('proxy status reports the selected engine and relay readiness without claiming a page fetch', () => {
-  assert.match(os, /WebProxy\.engine\(\) === 'scramjet' \? 'Scramjet' : 'HitBoy Proxy'/);
+  assert.match(os, /WebProxy\.engine\(\) === 'scramjet' \? 'Scramjet Proxy' : 'HitBoy Proxy'/);
   assert.match(os, /Wisp relay is reachable/);
 });
 
