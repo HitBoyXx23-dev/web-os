@@ -577,6 +577,7 @@ function BrowserApp(body, win, opts = {}) {
   // force: 'hitboy' or 'scramjet' picks the page engine, 'direct' skips the proxy,
   // 'page' opens a YouTube watch page and leaves it there, 'ytpage' is the same load used before the file fallback.
   const navigate = async (t, url, retry, force) => {
+    const navigationId = t.navigationId = (t.navigationId || 0) + 1;
     clearTimeout(t.suspendTimer);
     clearTimeout(t.loadTimer); clearTimeout(t.blankTimer);
     t.frame?.remove(); t.frame = null;
@@ -597,6 +598,7 @@ function BrowserApp(body, win, opts = {}) {
       t.el.innerHTML = `<div class="browser-loading"><span class="spinner"></span><b>Connecting with ${engineName(pendingEngine)}</b><span class="muted small">Preparing the proxy connection…</span></div>`;
       try {
         await WebProxy.ready();
+        if (t.navigationId !== navigationId || !tabs.includes(t)) return;
         if (t !== cur) {
           t.loading = false;
           t.suspended = true;
@@ -634,11 +636,12 @@ function BrowserApp(body, win, opts = {}) {
       let plain = '';
       try { plain = f.contentDocument?.body?.innerText?.trim() || ''; } catch (e) {}
       showFailNotice(t, url, plain || 'The proxy did not finish loading this page.');
-    }, 20000);
+    }, /(^|\.)spotify\.com$/.test(new URL(url).hostname) ? 60000 : 30000);
     f.onerror = () => {
       if (t.frame === f) showFailNotice(t, url, 'The browser could not load the proxied page.');
     };
     f.onload = () => {
+      if (t.frame !== f || t.navigationId !== navigationId) return;
       clearTimeout(t.loadTimer);
       // The proxy rewrites remote pages onto this origin, so install the guard from
       // the parent even when the remote site's CSP blocks inline injected scripts.
@@ -661,8 +664,8 @@ function BrowserApp(body, win, opts = {}) {
       try { // same-origin when proxied: read the real URL and title
         const real = WebProxy.decode(f.contentWindow.location.pathname + f.contentWindow.location.search + f.contentWindow.location.hash);
         if (real) t.url = real;
-        const plain = (f.contentDocument.body?.innerText || '').trim();
-        if (/^There was an error loading this page\./.test(plain)) throw new Error('load');
+        const plain = (f.contentDocument?.body?.innerText || '').trim();
+        if (/^There was an error loading this page\./.test(plain)) { showFailNotice(t, url, plain); return; }
         t.title = f.contentDocument.title || hostOf(t.url);
         renderOmniSite();
         const clicked = youtubeId(t.url);
@@ -671,7 +674,9 @@ function BrowserApp(body, win, opts = {}) {
         f.contentWindow.open = (href) => { if (href) newTab(new URL(href, t.url).href); return null; };
       } catch (e) {
         t.loading = false;
-        if (!direct) { showFailNotice(t, url, ''); return; }
+        // A site may navigate or install a protected window.open during startup.
+        // Metadata inspection failures alone do not mean the network request failed.
+        console.debug('Page metadata unavailable', e);
       }
       if (t === cur) { u.value = t.url; renderBookmarks(); renderPx(); renderOmniSite(); } renderTabs();
       if (!t.private) addHistory(t.url, t.title);
@@ -688,7 +693,7 @@ function BrowserApp(body, win, opts = {}) {
             (pageBody.innerHTML || '').trim().length > 1200;
           if (!visibleContent) showFailNotice(t, url, 'The site returned a blank page. Try the other proxy engine or load it directly.');
         } catch (e) {}
-      }, 9000);
+      }, /(^|\.)spotify\.com$/.test(new URL(url).hostname) ? 45000 : 15000);
     };
   };
   const onProxyEngineChange = e => {
