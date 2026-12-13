@@ -43,8 +43,8 @@ test('HitBoy keeps its BareMux connection alive', () => {
 });
 
 test('Assistant redesign is loaded with a cache-busted URL and registered as an app', () => {
-  assert.match(index, /js\/ai\.js\?v=assistant-redesign-5/);
-  assert.match(index, /css\/os\.css\?v=browser-fullscreen-5/);
+  assert.match(index, /js\/ai\.js\?v=assistant-redesign-6/);
+  assert.match(index, /css\/os\.css\?v=assistant-ui-6/);
   assert.match(ai, /APPS\.assistant = ALL_APPS\.assistant/);
   assert.match(css, /\.ai-shell/);
   assert.match(os, /const DEFAULT_DOCK = \['browser', 'files', 'terminal', 'games', 'vm', 'store', 'settings'\]/);
@@ -65,7 +65,7 @@ test('service worker migration uses a version handshake and waits for control', 
 test('Assistant fills the native window body without nested page scrolling', () => {
   assert.ok(css.includes('.win > .body:has(> .ai-shell) { display: flex; overflow: hidden;'));
   assert.ok(css.includes('.ai-shell { width: 100%; flex: 1 1 auto;'));
-  assert.match(index, /assistant-redesign-5/);
+  assert.match(index, /assistant-redesign-6/);
 });
 
 
@@ -229,7 +229,7 @@ test('Embedded browser fullscreen removes zoom transforms and fills the viewport
   assert.match(css, /\.browser-game-fullscreen \.tabs/);
   assert.match(css, /iframe:fullscreen,[\s\S]*?position: fixed !important/);
   assert.match(index, /browser\.js\?v=proxy-stack-v19/);
-  assert.match(index, /css\/os\.css\?v=browser-fullscreen-5/);
+  assert.match(index, /css\/os\.css\?v=assistant-ui-6/);
 });
 
 
@@ -270,4 +270,11 @@ test('Scramjet WASM script requests use the rewriter bootstrap, not raw binary',
 test('Proxy navigation ignores stale frame callbacks and does not treat metadata errors as fetch failures', () => {
   assert.ok(browser.includes('t.frame !== f || t.navigationId !== navigationId'));
   assert.ok(browser.includes('Page metadata unavailable'));
+});
+
+test('Assistant has searchable conversations, delete controls and window-aware layout', () => {
+  assert.ok(ai.includes('data-delete-chat'));
+  assert.ok(ai.includes('ai-chat-search'));
+  assert.ok(ai.includes('ai-stop-square'));
+  assert.ok(css.includes('@container (max-width: 640px)'));
 });
