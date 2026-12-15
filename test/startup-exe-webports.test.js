@@ -35,9 +35,9 @@ test('Assistant JS and CSS assets use the same cache-busted redesign version', (
 });
 
 test('service worker and page migration handshake use the same fresh cache version', () => {
-  assert.match(sw, /const BUILD = 'novaos-v56'/);
-  assert.match(sw, /const CACHE = 'novaos-v56'/);
-  assert.match(os, /const HITBOY_SW_BUILD = 'novaos-v56'/);
+  assert.match(sw, /const BUILD = 'novaos-v57'/);
+  assert.match(sw, /const CACHE = 'novaos-v57'/);
+  assert.match(os, /const HITBOY_SW_BUILD = 'novaos-v57'/);
 });
 
 test('Working GTA V and WebPorts destinations are listed without experimental labels', () => {
@@ -46,7 +46,8 @@ test('Working GTA V and WebPorts destinations are listed without experimental la
   assert.ok(rows.some(g => g.name === 'GTA V (GTA5 87G)' && g.url === 'https://gta5-87g.pages.dev/'));
   assert.ok(rows.some(g => g.name === 'GTA V (PlayGTA5)' && g.url === 'https://playgta5.com/'));
   assert.ok(rows.some(g => g.url === 'https://www.inxanitylabs.com/games'));
-  assert.ok(rows.some(g => g.url === 'https://wasm.rip/https://webports.org/'));
+  assert.ok(rows.some(g => g.name === 'WebPorts.org' && g.url === 'https://webports.org/'));
+  assert.ok(rows.some(g => g.name === 'WebPorts via WASM.RIP' && g.url === 'https://wasm.rip/https://webports.org/'));
   assert.ok(rows.some(g => g.url === 'https://github.com/genizy/web-port'));
   assert.match(catalog, /const GAME_CATS = \[[^\]]*'Webports'/);
 });
