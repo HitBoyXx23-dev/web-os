@@ -141,7 +141,7 @@
   },
   {
     "cat": "Webports",
-    "name": "WebPorts (WASM.RIP)",
+    "name": "WebPorts via WASM.RIP",
     "url": "https://wasm.rip/https://webports.org/"
   },
   {
@@ -153,5 +153,10 @@
     "cat": "Webports",
     "name": "Geometry Dash (WASM)",
     "url": "https://yoylecakefake.github.io/geometrydash/"
+  },
+  {
+    "cat": "Webports",
+    "name": "WebPorts.org",
+    "url": "https://webports.org/"
   }
 ]
