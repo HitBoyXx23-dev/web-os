@@ -33,8 +33,8 @@ async function ensureScramjetConfig() {
   return scramjetConfigPending;
 }
 
-const BUILD = 'novaos-v57';
-const CACHE = 'novaos-v57';
+const BUILD = 'novaos-v58';
+const CACHE = 'novaos-v58';
 const CACHE_MAX_ENTRIES = 180;
 const BASE = new URL('./', self.location).pathname;
 // Small core needed to boot offline, including the HitBoy rewriter; everything else is cached the first time it's used.
@@ -110,9 +110,9 @@ self.addEventListener('message', e => {
 });
 // The real address behind a proxied request.
 // HitBoy: /hb/<absolute URL>. Scramjet: /scramjet/<encoded URL>.
-function proxiedTarget(url) {
+function proxiedTarget(url, referrerUrl) {
   try {
-    const hit = self.HitBoyProxy && HitBoyProxy.targetOf(url.href, BASE);
+    const hit = self.HitBoyProxy && HitBoyProxy.targetOf(url.href, BASE, referrerUrl);
     if (hit) return hit;
     if (url.pathname.startsWith(BASE + 'scramjet/')) return new URL(decodeURIComponent(url.pathname.slice(BASE.length + 9)));
   } catch (e) {}
@@ -131,8 +131,12 @@ const HB_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHT
 // resolves ports through BareMux's official getPort protocol. Maintaining a second
 // custom port bridge caused two incompatible discovery paths to compete.
 async function hitboyFetch(event) {
-  const target = HitBoyProxy.targetOf(event.request.url, BASE);
-  if (!target) return new Response('There was an error loading this page.', { status: 400, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  let referrerUrl = event.request.referrer || '';
+  if (!referrerUrl && event.clientId) {
+    try { referrerUrl = (await self.clients.get(event.clientId))?.url || ''; } catch (e) {}
+  }
+  const target = HitBoyProxy.targetOf(event.request.url, BASE, referrerUrl);
+  if (!target) return new Response('HitBoy Proxy could not resolve this asset URL. Reload the proxied page and try again.', { status: 400, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   const req = event.request;
   const headers = { 'user-agent': HB_UA, accept: req.headers.get('accept') || '*/*', 'accept-language': req.headers.get('accept-language') || 'en-US,en;q=0.9' };
   const range = req.headers.get('range'); if (range) headers.range = range;
@@ -179,8 +183,8 @@ self.addEventListener('fetch', event => {
     try {
       await settingsReady;
       if (adblock && event.request.destination !== 'document') {
-        const target = proxiedTarget(url);
-        let referrer = null; try { referrer = proxiedTarget(new URL(event.request.referrer)); } catch (e) {}
+        const target = proxiedTarget(url, event.request.referrer);
+        let referrer = null; try { referrer = proxiedTarget(new URL(event.request.referrer), ''); } catch (e) {}
         const mediaHost = h => /(^|\.)(youtube\.com|youtu\.be|googlevideo\.com|ytimg\.com|ggpht\.com|gstatic\.com|twitch\.tv|spotify\.com|retrora\.lol|retrora\.org|quenq\.com|vel\.gg|nfscrb\.xyz|nfsu2\.xyz|outbreakweb\.com|eaglercraft\.com|chiikabu\.github\.io|froydinger\.github\.io|pages\.dev|phoboslab\.org|crashbash\.app|isle\.pizza|crishoux\.com|xproger\.info)$/.test(h);
         const videoSite = referrer && mediaHost(referrer.hostname);
         if (target && blockedHost(target.hostname) && !mediaHost(target.hostname) && !videoSite) return new Response(null, { status: 204 });
