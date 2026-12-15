@@ -8,9 +8,33 @@ importScripts('hitboy/engine.js');
 
 const { ScramjetServiceWorker } = $scramjetLoadWorker();
 const scramjet = new ScramjetServiceWorker();
+let scramjetConfigPending = null;
+const SCRAMJET_DEFAULT_CONFIG = {
+  prefix: new URL('scramjet/', self.location).pathname,
+  globals: { wrapfn: '$scramjet$wrap', wrappropertybase: '$scramjet__', wrappropertyfn: '$scramjet$prop', cleanrestfn: '$scramjet$clean', importfn: '$scramjet$import', rewritefn: '$scramjet$rewrite', metafn: '$scramjet$meta', setrealmfn: '$scramjet$setrealm', pushsourcemapfn: '$scramjet$pushsourcemap', trysetfn: '$scramjet$tryset', templocid: '$scramjet$temploc', tempunusedid: '$scramjet$tempunused' },
+  files: { wasm: new URL('scram/scramjet.wasm.wasm', self.location).pathname, all: new URL('scram/scramjet.all.js', self.location).pathname, sync: new URL('scram/scramjet.sync.js', self.location).pathname },
+  flags: { serviceworkers: false, syncxhr: false, strictRewrites: true, rewriterLogs: false, captureErrors: true, cleanErrors: false, scramitize: false, sourcemaps: true, destructureRewrites: false, interceptDownloads: false, allowInvalidJs: true, allowFailedIntercepts: true },
+  siteFlags: {}, codec: { encode: value => value ? encodeURIComponent(value) : value, decode: value => value ? decodeURIComponent(value) : value }
+};
+async function ensureScramjetConfig() {
+  const valid = () => !!(scramjet.config && typeof scramjet.config.prefix === 'string' && scramjet.config.files && typeof scramjet.config.files.wasm === 'string');
+  if (valid()) return scramjet.config;
+  if (!scramjetConfigPending) scramjetConfigPending = (async () => {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try { await scramjet.loadConfig(); } catch (error) { console.warn('[Web-OS service worker] Scramjet config read failed:', error); }
+      if (valid()) return scramjet.config;
+      await new Promise(resolve => setTimeout(resolve, 100 * (attempt + 1)));
+    }
+    // The service worker can start before the page controller finishes writing IndexedDB.
+    scramjet.config = SCRAMJET_DEFAULT_CONFIG;
+    console.warn('[Web-OS service worker] Using built-in Scramjet v1 defaults until controller config arrives.');
+    return scramjet.config;
+  })().finally(() => { scramjetConfigPending = null; });
+  return scramjetConfigPending;
+}
 
-const BUILD = 'novaos-v56';
-const CACHE = 'novaos-v56';
+const BUILD = 'novaos-v57';
+const CACHE = 'novaos-v57';
 const CACHE_MAX_ENTRIES = 180;
 const BASE = new URL('./', self.location).pathname;
 // Small core needed to boot offline, including the HitBoy rewriter; everything else is cached the first time it's used.
@@ -170,7 +194,7 @@ self.addEventListener('fetch', event => {
       // that script request into the self.WASM bootstrap.
       const scramjetRequest = url.pathname.startsWith(BASE + 'scramjet/') ||
         (url.pathname === BASE + 'scram/scramjet.wasm.wasm' && event.request.destination === 'script');
-      if (scramjetRequest) await scramjet.loadConfig();
+      if (scramjetRequest) await ensureScramjetConfig();
       if (scramjetRequest && scramjet.route(event)) {
         // Use Scramjet's own BareClient, initialized after the page's official getPort responder.
         return isolate(event.request, await shield(event, await scramjet.fetch(event)));
