@@ -23,7 +23,7 @@ test('HitBoy Proxy and Scramjet remain distinct active engines', () => {
   assert.match(browser, /ENGINES: \{ scramjet: 'Scramjet', hitboy: 'HitBoy Proxy' \}/);
   assert.match(browser, /HitBoyProxy\.encode\(url, BASE\)/);
   assert.match(browser, /this\._sj\.encodeUrl\(url\)/);
-  assert.match(sw, /HitBoyProxy\.targetOf\(event\.request\.url, BASE\)/);
+  assert.match(sw, /HitBoyProxy\.targetOf\(event\.request\.url, BASE, referrerUrl\)/);
   assert.match(sw, /scramjet\.route\(event\)/);
 });
 
@@ -297,8 +297,8 @@ test('Proxied popup links are opened as tabs inside the Web-OS browser', () => {
 });
 
 test('HitBoy proxy resolves root-relative and module assets using the proxied page referrer', () => {
-  assert.match(engine, /function targetOf\\(requestUrl, base, referrerUrl\\)/);
-  assert.match(engine, /const remoteReferrer = targetOf\\(referrer\\.href, base\\)/);
-  assert.match(sw, /HitBoyProxy\\.targetOf\\(event\\.request\\.url, BASE, referrerUrl\\)/);
-  assert.match(sw, /self\\.clients\\.get\\(event\\.clientId\\)/);
+  assert.match(engine, /function targetOf\(requestUrl, base, referrerUrl\)/);
+  assert.match(engine, /const remoteReferrer = targetOf\(referrer\.href, base\)/);
+  assert.match(sw, /HitBoyProxy\.targetOf\(event\.request\.url, BASE, referrerUrl\)/);
+  assert.match(sw, /self\.clients\.get\(event\.clientId\)/);
 });
