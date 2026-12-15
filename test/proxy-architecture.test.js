@@ -286,7 +286,7 @@ test('Scramjet service worker never routes without a validated config object', (
   assert.match(sw, /SCRAMJET_DEFAULT_CONFIG/);
 });
 test('BareMux starts SharedWorker ports before transferring them to service-worker clients', () => {
-  assert.match(worker, /a\.port\.start\?\.\(\);o\.call\(t\.data\.port,a\.port/);
+  assert.match(baremux, /a\.port\.start\?\.\(\);o\.call\(t\.data\.port,a\.port/);
   assert.match(browser, /hb-baremux-ping-3/);
 });
 test('Proxied popup links are opened as tabs inside the Web-OS browser', () => {
