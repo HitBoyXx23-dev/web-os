@@ -98,7 +98,7 @@ const WebProxy = {
     if (this._connection) return Promise.resolve(this._connection);
     if (this._bareMuxPending) return this._bareMuxPending;
     const promise = (async () => {
-      const workerUrl = BASE + 'baremux/worker.js?v=hb-baremux-ping-2';
+      const workerUrl = BASE + 'baremux/worker.js?v=hb-baremux-ping-3';
       const workerCheck = new AbortController();
       const workerTimer = setTimeout(() => workerCheck.abort(), 5000);
       try {
@@ -407,6 +407,20 @@ function BrowserApp(body, win, opts = {}) {
     url ? navigate(t, url) : home(t);
     return t;
   };
+  // Keep target=_blank and window.open navigation inside this Web-OS browser.
+  const onProxiedOpen = event => {
+    if (event.origin !== location.origin || !event.data || typeof event.data.__hitboyOpenUrl !== 'string') return;
+    const owner = tabs.find(tab => tab.frame && tab.frame.contentWindow === event.source);
+    if (!owner || !/^https?:\/\//i.test(event.data.__hitboyOpenUrl)) return;
+    try {
+      const parsed = new URL(event.data.__hitboyOpenUrl);
+      const destination = WebProxy.decode(parsed.pathname + parsed.search + parsed.hash) || parsed.href;
+      if (!/^https?:$/.test(new URL(destination).protocol)) return;
+      newTab(destination, owner.private);
+    } catch (error) { console.warn('[Web-OS browser] Ignored invalid popup URL:', error); }
+  };
+  window.addEventListener('message', onProxiedOpen);
+  win.cleanup.push(() => window.removeEventListener('message', onProxiedOpen));
   const closeTab = t => {
     clearTimeout(t.suspendTimer);
     t.ytCtl?.abort();
@@ -671,7 +685,7 @@ function BrowserApp(body, win, opts = {}) {
         const clicked = youtubeId(t.url);
         if (clicked && !t.pageWanted) return openYouTube(t, t.url, clicked);
         // links that try to open new windows open as new tabs instead
-        f.contentWindow.open = (href) => { if (href) newTab(new URL(href, t.url).href); return null; };
+        f.contentWindow.open = (href) => { if (href) { const target = new URL(href, t.url); newTab(WebProxy.decode(target.pathname + target.search + target.hash) || target.href, t.private); } return null; };
       } catch (e) {
         t.loading = false;
         // A site may navigate or install a protected window.open during startup.
