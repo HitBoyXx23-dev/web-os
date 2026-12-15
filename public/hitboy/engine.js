@@ -9,7 +9,7 @@
     return base + 'hb/' + encodeURIComponent(u.href) + hash;
   }
 
-  function targetOf(requestUrl, base) {
+  function targetOf(requestUrl, base, referrerUrl) {
     let u;
     try { u = new URL(requestUrl, root.location && root.location.href); }
     catch (e) { return null; }
@@ -17,10 +17,23 @@
     if (!u.pathname.startsWith(prefix)) return null;
     let rest = u.pathname.slice(prefix.length);
     try { rest = decodeURIComponent(rest); } catch (e) {}
-    rest = rest.replace(/^(https?:)\/(?!\/)/i, '$1//');
-    if (!/^https?:\/\//i.test(rest)) return null;
-    try { return new URL(rest + u.search + (u.hash || '')); }
-    catch (e) { return null; }
+    rest = rest.replace(/^(https?:)\\/(?!\\/)/i, '$1//');
+    if (/^https?:\\/\\//i.test(rest)) {
+      try { return new URL(rest + u.search + (u.hash || '')); }
+      catch (e) { return null; }
+    }
+    // Module imports and root-relative assets can arrive as /hb/<path> instead of
+    // /hb/<encoded absolute URL>. Recover their origin from the proxied document.
+    // This is deliberately limited to a known proxied referrer, never an arbitrary host.
+    if (!referrerUrl || !rest || rest.startsWith('//')) return null;
+    try {
+      const referrer = new URL(referrerUrl, root.location && root.location.href);
+      const remoteReferrer = targetOf(referrer.href, base);
+      if (!remoteReferrer) return null;
+      const remote = new URL('/' + rest.replace(/^\\/+/, ''), remoteReferrer);
+      remote.search = u.search;
+      return remote;
+    } catch (e) { return null; }
   }
 
   const entities = s => String(s)
