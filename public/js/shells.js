@@ -102,7 +102,7 @@ const Shell = {
       const w = WM.focused(), items = {
         File: [['plus', 'New Window', () => w?.appId ? OS.launch(w.appId) : OS.launch('files')], ['open', 'Open…', () => OS.launch('files')], '-', ['close', 'Close Window', () => w && WM.close(w.id)]],
         Edit: [['notepad', 'Undo', () => document.execCommand('undo')], ['notepad', 'Redo', () => document.execCommand('redo')], '-', ['file', 'Copy', () => document.execCommand('copy')], ['file', 'Paste', () => navigator.clipboard?.readText?.().then(t => document.execCommand('insertText', false, t)).catch(() => {})], ['grid', 'Select All', () => document.execCommand('selectAll')]],
-        View: [['grid', 'Show All Applications', () => OS.openLauncher()], ['max', 'Enter Full Screen', () => document.documentElement.requestFullscreen?.()]],
+        View: [['grid', 'Show All Applications', () => OS.openLauncher()], ['max', document.fullscreenElement ? 'Exit Full Screen' : 'Enter Full Screen', async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); else OS.toast('Full screen is unavailable in this browser'); } catch { OS.toast('Could not change full screen mode'); } }]],
         Window: [['min', 'Minimize', () => w && WM.minimize(w.id)], ['max', 'Zoom', () => w && WM.toggleMax(w)], '-', ...WM.byZ().map(x => ['file', x.title, () => WM.focus(x.id)])],
         Help: [['about', 'HitBoy Web-OS Help', () => OS.launch('about')]],
       }[b.dataset.menu];
