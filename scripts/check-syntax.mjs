@@ -17,12 +17,14 @@ async function walk(dir) {
 for (const root of roots) await walk(root);
 for (const file of ['server.js', 'party.js']) files.push(resolve(file));
 let failed = false;
+let checked = 0;
 for (const file of [...new Set(files)].sort()) {
   const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
-  if (result.status !== 0) {
+  checked++;
+  if (result.error || result.status !== 0) {
     failed = true;
-    process.stderr.write(`\nSyntax error: ${relative(process.cwd(), file)}\n${result.stderr || result.stdout}`);
+    process.stderr.write(`\nSyntax error: ${relative(process.cwd(), file)}\n${result.error?.message || result.stderr || result.stdout || `Process exited with status ${result.status}, signal ${result.signal ?? 'none'}`}`);
   }
 }
 if (failed) process.exitCode = 1;
-else console.log(`Syntax check passed for ${new Set(files).size} JavaScript files.`);
+else console.log(`Syntax check passed for ${checked} JavaScript files.`);
