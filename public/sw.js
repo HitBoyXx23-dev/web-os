@@ -50,7 +50,7 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)));
 });
 self.addEventListener('activate', e => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k !== CACHE && k !== SETTINGS) await caches.delete(k);
+  for (const k of await caches.keys()) if (/^novaos-v\d+$/.test(k) && k !== CACHE && k !== SETTINGS) await caches.delete(k);
   await self.clients.claim();
 })()));
 
