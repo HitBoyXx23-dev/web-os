@@ -75,10 +75,18 @@ the remote machine's lifecycle or embed its console.
 - **Shortcuts** — `Ctrl+Space` app grid · ``Alt+` `` switch windows · `Alt+W` close window · `Alt+T` terminal · `Alt+L` lock.
 - **Privacy** — tab disguise (title + icon), about:blank launcher, panic key.
 
+## Proxy architecture and independence
+
+HitBoy Proxy is a first-party page rewriter in `public/hitboy/engine.js`, with its own URL handling, HTML/CSS rewriting and browser runtime hooks. It is not a renamed Scramjet or Ultraviolet rewriter. Scramjet remains a separately selectable engine; Ultraviolet is not active.
+
+The current service worker still obtains its network client from Scramjet. Both engines share BareMux and Wisp networking, and the HitBoy transport adapter uses libcurl and Epoxy. These are third-party dependencies, not a fully first-party network stack. Do not describe the current implementation as independent of Scramjet at every layer.
+
+The next architectural milestone is to remove the Scramjet network-client dependency while preserving explicit engine selection, transport permission boundaries and failure handling. Test the HitBoy engine with Scramjet unavailable, and verify origin isolation before treating remote pages as trusted or claiming complete independence. The standalone rewriter test does not establish that end-to-end network traffic works without Scramjet.
+
 ## Getting the most sites to work
 The proxy, virtual machines and live features use this site's server. On Vercel that server is the deployment itself. **Settings → Proxy → Proxy test** checks that a YouTube video has a playable file, then loads well-known sites through the proxy and explains a failure when a site blocks the server (Reddit, Cloudflare checks).
 
-In **Settings → Proxy**, **HitBoy Proxy** (the default) and **Scramjet** are different page engines. HitBoy Proxy does not use Scramjet or Ultraviolet to rewrite the page. The address bar names the engine that loaded the tab.
+In **Settings → Proxy**, **HitBoy Proxy** and **Scramjet** are different page engines. HitBoy Proxy does not use Scramjet or Ultraviolet to rewrite the page, but currently shares Scramjet's network client. The address bar names the engine that loaded the tab.
 
 ## Maintenance
 - `npm run vendor` copies the proxy client files (Scramjet, Ultraviolet, bare-mux, epoxy, libcurl) from `node_modules` into `public/`. Re-run after upgrading those packages.
