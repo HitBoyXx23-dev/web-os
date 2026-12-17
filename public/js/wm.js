@@ -37,8 +37,11 @@ const WM = {
   },
   setTitle(win, title) { win.title = title; win.el.querySelector('.t').textContent = title; this.onChange(); },
   toggleMax(win, force) {
-    const on = win.el.classList.toggle('max', force);
-    win.el.querySelector('.mx').innerHTML = on ? glyph('restore', 12) : glyph('max', 11);
+    const on = force === undefined ? win.el.classList.toggle('max') : win.el.classList.toggle('max', force);
+    const button = win.el.querySelector('.mx');
+    button.innerHTML = on ? glyph('restore', 12) : glyph('max', 11);
+    button.title = on ? 'Restore' : 'Maximize';
+    button.setAttribute('aria-label', button.title);
   },
   // Snap zones: top edge = maximize, left/right edge = half screen.
   zone(x, y) {
@@ -54,12 +57,13 @@ const WM = {
   drag(win, handle, resize) {
     const el = win.el;
     handle.addEventListener('pointerdown', e => {
-      if (e.button !== 0 || e.target.closest('button')) return;
+      if (e.button !== 0 || e.isPrimary === false || e.target.closest('button')) return;
       e.preventDefault();
       let r = el.getBoundingClientRect(), sx = e.clientX, sy = e.clientY, z = null, moved = false;
       const preview = document.getElementById('snap-preview') || Object.assign(document.createElement('div'), { id: 'snap-preview' });
       el.classList.add('dragging');
       const move = ev => {
+        if (ev.pointerId !== e.pointerId) return;
         const dx = ev.clientX - sx, dy = ev.clientY - sy;
         if (!moved && Math.abs(dx) + Math.abs(dy) < 3) return;
         if (!moved && !resize && (el.classList.contains('max') || win.restore)) {
@@ -76,9 +80,16 @@ const WM = {
         if (z) { const [x, y, w, h] = this.zoneRect(z); Object.assign(preview.style, { left: x + 6 + 'px', top: y + 6 + 'px', width: w - 12 + 'px', height: h - 12 + 'px' }); if (!preview.isConnected) document.getElementById('desktop').appendChild(preview); }
         else preview.remove();
       };
-      const up = () => {
+      const finish = () => {
         el.classList.remove('dragging'); preview.remove();
         removeEventListener('pointermove', move); removeEventListener('pointerup', up);
+        removeEventListener('pointercancel', cancel); removeEventListener('blur', finish);
+        const i = win.cleanup.indexOf(finish); if (i >= 0) win.cleanup.splice(i, 1);
+      };
+      const cancel = ev => { if (ev.pointerId === e.pointerId) finish(); };
+      const up = ev => {
+        if (ev.pointerId !== e.pointerId) return;
+        finish();
         if (!z) return;
         const b = el.getBoundingClientRect(); win.restore = [b.width, b.height];
         el.classList.add('snapping'); setTimeout(() => el.classList.remove('snapping'), 200);
@@ -86,11 +97,13 @@ const WM = {
         const [x, y, w, h] = this.zoneRect(z); Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
       };
       addEventListener('pointermove', move); addEventListener('pointerup', up);
+      addEventListener('pointercancel', cancel); addEventListener('blur', finish);
+      win.cleanup.push(finish);
     });
   },
   focus(id) {
-    for (const w of this.wins.values()) w.el.classList.remove('focused');
     const w = this.wins.get(id); if (!w) return;
+    for (const other of this.wins.values()) other.el.classList.remove('focused');
     const wasMinimized = w.el.classList.contains('min');
     w.el.classList.remove('min');
     if (wasMinimized) w.onRestore?.();
@@ -101,11 +114,21 @@ const WM = {
   byZ() { return [...this.wins.values()].sort((a, b) => b.el.style.zIndex - a.el.style.zIndex); },
   // Focus the window at the back of the stack (Alt+`).
   cycle() { const list = this.byZ(); if (list.length > 1) this.focus(list[list.length - 1].id); },
-  minimize(id) { const w = this.wins.get(id); if (!w) return; w.el.classList.add('min'); w.el.classList.remove('focused'); w.onMinimize?.(); this.onChange(); },
+  minimize(id) {
+    const w = this.wins.get(id); if (!w || w.el.classList.contains('min')) return;
+    const wasFocused = w.el.classList.contains('focused');
+    w.el.classList.add('min'); w.el.classList.remove('focused');
+    try { w.onMinimize?.(); } catch (error) { console.error('Window minimize callback failed', error); }
+    const next = wasFocused && this.byZ().find(x => !x.el.classList.contains('min'));
+    if (next) this.focus(next.id); else this.onChange();
+  },
   close(id) {
     const w = this.wins.get(id); if (!w) return;
     this.wins.delete(id);
-    w.cleanup.forEach(f => f()); if (w.onClose) w.onClose();
+    for (const fn of w.cleanup.splice(0)) {
+      try { fn(); } catch (error) { console.error('Window cleanup failed', error); }
+    }
+    try { w.onClose?.(); } catch (error) { console.error('Window close callback failed', error); }
     w.el.classList.add('closing');
     setTimeout(() => w.el.remove(), 120);
     const next = this.byZ().find(x => !x.el.classList.contains('min'));
