@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { runInNewContext } from 'node:vm';
 import { readFile } from 'node:fs/promises';
 
 const [index, browser, sw, ai, css, os, vercel, shells, engine, worker, transport, apps, shellCss, baremux] = await Promise.all([
@@ -25,6 +26,16 @@ test('HitBoy Proxy and Scramjet remain distinct active engines', () => {
   assert.match(browser, /this\._sj\.encodeUrl\(url\)/);
   assert.match(sw, /HitBoyProxy\.targetOf\(event\.request\.url, BASE, referrerUrl\)/);
   assert.match(sw, /scramjet\.route\(event\)/);
+});
+
+test('HitBoy rewriter initializes without Scramjet or Ultraviolet globals', () => {
+  const context = { URL };
+  runInNewContext(engine, context, { filename: 'hitboy/engine.js', timeout: 1000 });
+  assert.equal(typeof context.HitBoyProxy.encode, 'function');
+  assert.equal(typeof context.HitBoyProxy.targetOf, 'function');
+  assert.equal(typeof context.HitBoyProxy.rewriteResponse, 'function');
+  assert.equal(context.ScramjetServiceWorker, undefined);
+  assert.equal(context.UVServiceWorker, undefined);
 });
 
 test('Ultraviolet is not loaded or routed by the active OS', () => {
@@ -98,7 +109,7 @@ test('proxy startup waits for controllerchange without missing an already-fired 
 });
 
 test('service worker activation preserves the separate user-settings cache', () => {
-  assert.ok(sw.includes("if (k !== CACHE && k !== SETTINGS) await caches.delete(k)"));
+  assert.ok(sw.includes("if (/^novaos-v\\d+$/.test(k) && k !== CACHE && k !== SETTINGS) await caches.delete(k)"));
   assert.ok(sw.includes("const SETTINGS = 'hitboy-settings'"));
 });
 
