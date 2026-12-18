@@ -2,7 +2,7 @@ import { readdir } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { resolve, relative } from 'node:path';
 
-const roots = ['api', 'lib', 'scripts', 'public/js'];
+const roots = ['api', 'lib', 'scripts', 'public/js', 'test'];
 const files = [];
 async function walk(dir) {
   let entries;
@@ -15,7 +15,7 @@ async function walk(dir) {
   }
 }
 for (const root of roots) await walk(root);
-for (const file of ['server.js', 'party.js']) files.push(resolve(file));
+for (const file of ['server.js', 'party.js', 'public/sw.js', 'public/hitboy/engine.js', 'public/hitboy/transport.mjs']) files.push(resolve(file));
 let failed = false;
 let checked = 0;
 for (const file of [...new Set(files)].sort()) {
