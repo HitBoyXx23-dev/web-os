@@ -106,7 +106,9 @@ const WM = {
     for (const other of this.wins.values()) other.el.classList.remove('focused');
     const wasMinimized = w.el.classList.contains('min');
     w.el.classList.remove('min');
-    if (wasMinimized) w.onRestore?.();
+    if (wasMinimized) {
+      try { w.onRestore?.(); } catch (error) { console.error('Window restore callback failed', error); }
+    }
     w.el.style.zIndex = ++this.z; w.el.classList.add('focused');
     this.onChange();
   },
@@ -131,6 +133,8 @@ const WM = {
     try { w.onClose?.(); } catch (error) { console.error('Window close callback failed', error); }
     w.el.classList.add('closing');
     setTimeout(() => w.el.remove(), 120);
+    const current = this.focused();
+    if (current) { this.onChange(); return; }
     const next = this.byZ().find(x => !x.el.classList.contains('min'));
     if (next) this.focus(next.id); else this.onChange();
   },
