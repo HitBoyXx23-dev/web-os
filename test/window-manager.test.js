@@ -74,3 +74,23 @@ test('closing still removes a window if an application cleanup fails', () => {
   assert.equal(cleaned, true);
   assert.equal(errors.length, 1);
 });
+
+test('closing a background window preserves focus and stacking order', () => {
+  const { wm, add } = setup();
+  const back = add('back', 10);
+  const front = add('front', 11, true);
+  wm.close(back.id);
+  assert.equal(wm.focused(), front);
+  assert.equal(front.el.style.zIndex, 11);
+});
+
+test('restore callback failure does not prevent focus', () => {
+  const { wm, add, errors } = setup();
+  const win = add('front', 11);
+  win.el.classList.add('min');
+  win.onRestore = () => { throw new Error('restore failure'); };
+  wm.focus(win.id);
+  assert.equal(wm.focused(), win);
+  assert.equal(win.el.classList.contains('min'), false);
+  assert.equal(errors.length, 1);
+});
