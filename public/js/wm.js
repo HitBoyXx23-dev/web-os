@@ -11,9 +11,9 @@ const WM = {
     const el = document.createElement('div');
     el.className = 'win';
     const a = area();
-    w = Math.min(w, a.w - 16); h = Math.min(h, a.h - 16);
+    w = Math.max(1, Math.min(w, a.w - 16)); h = Math.max(1, Math.min(h, a.h - 16));
     const off = (this.wins.size % 6) * 28;
-    el.style.cssText = `width:${w}px;height:${h}px;left:${Math.max(a.x + 8, a.x + (a.w - w) / 2 - 70 + off)}px;top:${Math.max(a.y + 8, a.y + (a.h - h) / 2 - 40 + off)}px`;
+    el.style.cssText = `width:${w}px;height:${h}px;left:${Math.max(a.x, Math.min(a.x + a.w - w, a.x + (a.w - w) / 2 - 70 + off))}px;top:${Math.max(a.y, Math.min(a.y + a.h - h, a.y + (a.h - h) / 2 - 40 + off))}px`;
     el.innerHTML = `<div class="titlebar"><span class="tb-side">${tile(icon, 16)}</span><span class="t"></span>
       <div class="wctl"><button class="mn" title="Minimize">${glyph('min', 14)}</button><button class="mx" title="Maximize">${glyph('max', 11)}</button><button class="x" title="Close">${glyph('close', 13)}</button></div></div>
       <div class="body"></div><div class="shield"></div><div class="resize"></div>`;
@@ -31,7 +31,12 @@ const WM = {
     this.drag(win, el.querySelector('.titlebar'), false);
     this.drag(win, el.querySelector('.resize'), true);
 
-    if (typeof content === 'function') content(body, win); else if (content) body.innerHTML = content;
+    try {
+      if (typeof content === 'function') content(body, win); else if (content) body.innerHTML = content;
+    } catch (error) {
+      console.error('Application startup failed', error);
+      body.textContent = 'This application could not start. Close the window and try again.';
+    }
     this.focus(id);
     return win;
   },
