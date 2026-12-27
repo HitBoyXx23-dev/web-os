@@ -14,7 +14,7 @@ test('browser releases the selected page when its window is minimized', () => {
 });
 
 test('restoring a minimized browser resumes a suspended tab', () => {
-  assert.match(wm, /if \(wasMinimized\) w\.onRestore\?\.\(\)/);
+  assert.match(wm, /if \\(wasMinimized\\) \\{[\\s\\S]*?w\\.onRestore\\?\\.\\(\\)/);
   assert.match(browser, /win\.onRestore = \(\) => \{ if \(cur\?\.suspended\) resumeTab\(cur\); \};/);
   assert.match(browser, /const resumeTab = t =>/);
 });
