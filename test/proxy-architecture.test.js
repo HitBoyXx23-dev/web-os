@@ -20,6 +20,17 @@ const [index, browser, sw, ai, css, os, vercel, shells, engine, worker, transpor
   readFile(new URL('../public/baremux/index.js', import.meta.url), 'utf8'),
 ]);
 
+test('VMBox validates missing machines, handles emulator startup failures, and reports offline networking', async () => {
+  const vmBox = await readFile(new URL('../public/js/vmbox.js', import.meta.url), 'utf8');
+  assert.match(vmBox, /if \(!vm\) return OS\.toast\('That virtual machine no longer exists/);
+  assert.match(vmBox, /The VM emulator did not load/);
+  assert.match(vmBox, /f\.onerror = \(\) => st\(/);
+  assert.match(vmBox, /networkAvailable = vm\.network !== false && t\.net !== 'none'/);
+  assert.match(vmBox, /VMBox\.config\(vm, \{ network: networkAvailable \}\)/);
+  assert.match(vmBox, /Running · offline/);
+  assert.match(vmBox, /if \(vm\.id\.startsWith\('tmp'\)\) return OS\.toast/);
+});
+
 test('HitBoy Proxy and Scramjet remain distinct active engines', () => {
   assert.match(browser, /ENGINES: \{ scramjet: 'Scramjet', hitboy: 'HitBoy Proxy' \}/);
   assert.match(browser, /HitBoyProxy\.encode\(url, BASE\)/);
