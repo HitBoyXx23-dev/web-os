@@ -38,7 +38,12 @@ test('HitBoy rewriter initializes without Scramjet or Ultraviolet globals', () =
   assert.equal(context.UVServiceWorker, undefined);
 });
 
-test('Ultraviolet is not loaded or routed by the active OS', () => {
+test('Ultraviolet is not loaded, routed, or required by the active vendor build', async () => {
+  const vendor = await readFile(new URL('../scripts/vendor.js', import.meta.url), 'utf8');
+  const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(vendor.includes('@titaniumnetwork-dev/ultraviolet'), false);
+  assert.equal(vendor.includes('uvPath'), false);
+  assert.equal(packageJson.dependencies?.['@titaniumnetwork-dev/ultraviolet'], undefined);
   assert.equal(index.includes('uv/uv.bundle.js'), false);
   assert.equal(index.includes('uv/uv.config.js'), false);
   assert.equal(sw.includes('UVServiceWorker'), false);
