@@ -89,7 +89,7 @@ The proxy, virtual machines and live features use this site's server. On Vercel 
 In **Settings → Proxy**, **HitBoy Proxy** and **Scramjet** are different page engines. HitBoy Proxy does not use Scramjet or Ultraviolet to rewrite the page, but currently shares Scramjet's network client. The address bar names the engine that loaded the tab.
 
 ## Maintenance
-- `npm run vendor` copies the proxy client files (Scramjet, Ultraviolet, bare-mux, epoxy, libcurl) from `node_modules` into `public/`. Re-run after upgrading those packages.
+- `npm run vendor` copies the active proxy client files (Scramjet, bare-mux, epoxy, libcurl) from `node_modules` into `public/`. Ultraviolet is legacy and is not part of the active browser stack. Re-run after upgrading those packages.
 - `npm run dos-bundles` rebuilds `public/dos/*.jsdos` from the original shareware archives.
 - `npm run games` rebuilds `public/games/manifest-index.json` and chunked `games-*.json` from curated URL lists only. Optional: `npm run games:feed` snapshots GameMonetize's publisher feed to `catalog-gamemonetize.json`; merge it with `npm run games -- --feed` only when you want those embeddable HTML5 titles in the manifest.
 - `scripts/build-ubuntu18.sh` rebuilds Ubuntu 18.04 (`images/ubuntu18/Dockerfile`) into `public/vm/ubuntu18/`: an ext4 disk split into 1 MB zstd chunks that load on demand, plus a snapshot taken after login (`scripts/build-state.mjs`). Needs Docker, `mke2fs`, `pip install zstandard`.
