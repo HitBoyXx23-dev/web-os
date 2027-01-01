@@ -9,8 +9,10 @@
 
 ## Models and media
 - Existing local WebGPU, on-site Horde text, Claude API, and image-generation paths remain in place.
-- Motion Clip is named accurately. The current pipeline generates a still image and records a short WebM with a selectable camera move (cinematic zoom, pan left, pan right, pull back).
-- This is not true text-to-video generation. No video foundation-model endpoint is currently connected, so the UI explicitly says so instead of presenting image models as video models.
+- Image generation now offers Replicate-hosted FLUX.1 Schnell and MiniMax Image-01.
+- Video generation now uses the real MiniMax Video-01 model through Replicate. It supports text-to-video and image-to-video with an uploaded first frame, and returns the generated MP4 rather than recording an animated still.
+- Replicate is BYOK: users enter their own API token in Assistant → Models & tools. The token is stored in browser localStorage and is sent to the same-origin Web-OS API only for the active request; it is never persisted by the server. Replicate usage is billed to the user's account.
+- The server allowlists model identifiers, validates prediction IDs and output hosts, and downloads only media returned by Replicate.
 - Generated images and clips continue to be stored in the Web-OS virtual Files system.
 
 ## Storage
