@@ -8,12 +8,14 @@
 - Model selection in a dedicated settings panel.
 
 ## Models and media
-- Existing local WebGPU, on-site Horde text, Claude API, and image-generation paths remain in place.
-- Image generation now offers Replicate-hosted FLUX.1 Schnell and MiniMax Image-01.
-- Video generation now uses the real MiniMax Video-01 model through Replicate. It supports text-to-video and image-to-video with an uploaded first frame, and returns the generated MP4 rather than recording an animated still.
-- Replicate is BYOK: users enter their own API token in Assistant → Models & tools. The token is stored in browser localStorage and is sent to the same-origin Web-OS API only for the active request; it is never persisted by the server. Replicate usage is billed to the user's account.
-- The server allowlists model identifiers, validates prediction IDs and output hosts, and downloads only media returned by Replicate.
-- Generated images and clips continue to be stored in the Web-OS virtual Files system.
+
+- Text chat uses WebLLM with WebGPU in the browser.
+- Image generation uses Hugging Face Diffusers.js with Bonsai Image (FLUX.2 Klein, Apache-2.0, approximately 3.9 GB).
+- Video generation uses Hugging Face Diffusers.js with Wan 2.1 T2V 1.3B (Apache-2.0, approximately 6.7 GB). It creates real generated video frames and exports them as MP4 with WebCodecs. The current integration is text-to-video; image-to-video is not advertised until a compatible I2V checkpoint is integrated.
+- All inference runs locally on the user's GPU through WebGPU. No provider API keys, Replicate, Anthropic, or server-side inference are used by the Assistant.
+- The first use downloads model weights from Hugging Face and caches them in browser IndexedDB. Prompts and generated media are not uploaded to an inference server. The model download itself requires an internet connection; cached models can be reused later.
+- CPU weight offload is enabled to reduce peak GPU memory use, with slower generation as the trade-off. Model sizes are large and not suitable for every GPU.
+- Generated media is saved into the Web-OS virtual Files system under Pictures or Videos.
 
 ## Storage
 - Conversations are saved in `novaos.aiChats`, with the active chat in `novaos.aiActiveChat`.
