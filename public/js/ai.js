@@ -278,7 +278,10 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     if (!c.replicateKey) throw new Error('Add your Replicate API token in Models & tools before generating media.');
     const selected = (video ? VIDEO_MODELS : IMAGE_MODELS).find(m => m[0] === c.model) || (video ? VIDEO_MODELS[0] : IMAGE_MODELS[0]);
     const ask = (msgs.at(-2).content || '').trim() || (video ? 'A cinematic nature scene' : 'A detailed landscape');
-    const ctl = new AbortController(); abort = () => ctl.abort();
+    const ctl = new AbortController();
+    let activePredictionId = '';
+    const cancelRemote = () => fetch(BASE + 'api/media?id=' + encodeURIComponent(activePredictionId) + '&action=cancel', { method: 'DELETE', headers: { authorization: 'Bearer ' + c.replicateKey } }).catch(() => {});
+    abort = () => { ctl.abort(); if (activePredictionId) cancelRemote(); };
     const attachedPath = msgs.at(-2)?.images?.[0];
     const attachedBytes = attachedPath ? FS.bytes(attachedPath) : null;
     const attachedMime = attachedPath ? (FS.stat(attachedPath)?.mime || 'image/jpeg') : '';
@@ -290,6 +293,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     });
     const started = await start.json().catch(() => ({}));
     if (!start.ok || !started.id) throw new Error(started.error || 'The model could not start this generation.');
+    activePredictionId = started.id;
     let resultBlob = null, status = 'starting', attempts = 0;
     while (attempts++ < 180) {
       if (ctl.signal.aborted) throw new DOMException('Aborted', 'AbortError');
