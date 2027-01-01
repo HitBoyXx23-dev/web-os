@@ -77,14 +77,17 @@ const VMBox = {
   remove(id) { FS.rm(statePath({ id })); this.save(this.list().filter(v => v.id !== id)); },
 
   // Builds the v86 config for a machine.
-  config(vm) {
-    const t = tpl(vm.template), c = { memory_size: (t.fixedMemory ? t.memory : vm.memory) * MB, vga_memory_size: (vm.vram || t.vram || 8) * MB };
+  config(vm, options = {}) {
+    if (!vm || typeof vm !== 'object') throw new Error('No virtual machine was selected.');
+    const t = VM_TEMPLATES.find(item => item.id === vm.template);
+    if (!t) throw new Error('The selected VMBox template is unavailable.');
+    const c = { memory_size: (t.fixedMemory ? t.memory : vm.memory || t.memory) * MB, vga_memory_size: (vm.vram || t.vram || 8) * MB };
     if (vm.template === 'custom') {
       const src = vm.source.kind === 'file' ? { buffer: FS.bytes(vm.source.path).buffer } : { url: vm.source.url, async: true, size: vm.source.size || undefined };
       const k = vm.source.type || 'cdrom'; c[k] = src;
       if (vm.source.type === 'hda' && vm.source.kind === 'url' && !vm.source.size) delete c.hda.async;
     } else Object.assign(c, t.disk());
-    if (vm.network !== false && t.net !== 'none') {
+    if (options.network !== false && vm.network !== false && t.net !== 'none') {
       try { c.net_device = { type: t.net || 'ne2k', relay_url: WebProxy.wispUrl().replace(/^ws(s?):/, 'wisp$1:') }; } catch (e) {}
     }
     if (FS.exists(statePath(vm))) c.initial_state = { buffer: FS.bytes(statePath(vm)).buffer }; // your saved state wins
@@ -145,8 +148,14 @@ function VMWindow(body, win, vm) {
   const f = body.querySelector('iframe'), st = s => body.querySelector('.vm-st').textContent = s, led = body.querySelector('#vm-led');
   let emu = null, paused = false, ledT;
   f.onload = async () => {
-    let cfg;
-    try { await WebProxy.ready().catch(() => {}); cfg = VMBox.config(vm); } catch (e) { return st('Could not start: ' + e.message); }
+    let cfg, networkAvailable = vm.network !== false && t.net !== 'none';
+    try {
+      if (networkAvailable) {
+        try { await WebProxy.ready(); }
+        catch (error) { networkAvailable = false; st('Network relay unavailable; starting offline'); }
+      }
+      cfg = VMBox.config(vm, { network: networkAvailable });
+    } catch (e) { return st('Could not start: ' + e.message); }
     try {
       if (typeof f.contentWindow.boot !== 'function') throw new Error('The VM emulator did not load. Refresh Web-OS and try again.');
       emu = f.contentWindow.boot(cfg);
@@ -158,7 +167,7 @@ function VMWindow(body, win, vm) {
     });
     emu.add_listener('download-error', () => st('A disk image could not be downloaded. Check your connection.'));
     emu.add_listener('emulator-started', () => {
-      st('Running');
+      st(networkAvailable ? 'Running' : vm.network === false || t.net === 'none' ? 'Running · network disabled' : 'Running · offline');
       if (t.after && !vm.fresh) setTimeout(() => emu.serial0_send(t.after), 1500); // e.g. renew the DHCP lease after a snapshot restore
     });
     win.cleanup.push(() => { try { emu.destroy(); } catch (e) {} });
