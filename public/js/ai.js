@@ -2,7 +2,7 @@
 // works offline once downloaded), or Claude with your own Anthropic API key (official SDK, straight from
 // the browser - the key is stored only in this browser).
 const WEBLLM = 'https://esm.run/@mlc-ai/web-llm@0.2.85';
-const ANTHROPIC_SDK = 'https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@0.128.0/+esm';
+const DIFFUSERS_JS = 'https://cdn.jsdelivr.net/npm/@huggingface/diffusers@0.0.1-preview.3';
 const LOCAL_MODELS = [
   ['Llama-3.2-1B-Instruct-q4f16_1-MLC', 'Llama 3.2 1B', 'about 0.9 GB · fastest'],
   ['Qwen2.5-1.5B-Instruct-q4f16_1-MLC', 'Qwen 2.5 1.5B', 'about 1.1 GB'],
@@ -17,26 +17,13 @@ const LOCAL_MODELS = [
   ['DeepSeek-R1-Distill-Qwen-1.5B-q4f16_1-MLC', 'DeepSeek R1 1.5B', 'about 1.6 GB · reasons'],
   ['Qwen2.5-Math-1.5B-Instruct-q4f16_1-MLC', 'Qwen Math 1.5B', 'about 1.6 GB · math'],
 ];
-const SITE_MODELS = [
-  ['coder', 'Qwen Coder 3B', 'Code, on this site'],
-  ['llama', 'Llama 3.2 3B', 'Chat, on this site'],
-  ['mistral', 'Mistral Nemo 12B', 'Longer answers, on this site'],
-  ['qwen', 'Qwen 0.8B', 'Fast, on this site'],
-];
 const IMAGE_MODELS = [
-  ['flux-schnell', 'FLUX.1 Schnell', 'Fast, high-quality text-to-image · Replicate'],
-  ['minimax-image-01', 'MiniMax Image-01', 'Detailed image generation · Replicate'],
+  ['bonsai', 'Bonsai Image', 'FLUX.2 Klein · Apache-2.0 · about 3.9 GB · WebGPU'],
 ];
 const VIDEO_MODELS = [
-  ['minimax-video-01', 'MiniMax Video-01', 'Real 6-second AI video · text-to-video and image-to-video'],
+  ['wan21', 'Wan 2.1 T2V 1.3B', 'Text-to-video · Apache-2.0 · about 6.7 GB · WebGPU'],
 ];
-const VIDEO_MOTIONS = [
-  ['cinematic', 'Cinematic zoom', 'Slow push-in with a gentle ease'],
-  ['pan-left', 'Pan left', 'A smooth horizontal camera move'],
-  ['pan-right', 'Pan right', 'A smooth horizontal camera move'],
-  ['zoom-out', 'Pull back', 'A slow cinematic reveal'],
-];
-const AI_PROVIDERS = [['local', 'On this device'], ['site', 'On this site'], ['claude', 'Claude'], ['image', 'Image models'], ['video', 'Video models']];
+const AI_PROVIDERS = [['local', 'Chat'], ['image', 'Image generation'], ['video', 'Video generation']];
 const AI_SYSTEM = 'You are the assistant built into HitBoy Web-OS, a desktop that runs in a web browser. Be helpful, friendly and concise. Use Markdown for code.';
 
 // Minimal, safe Markdown: escape everything, then add code blocks, inline code, bold and line breaks.
@@ -44,13 +31,15 @@ const aiMd = t => esc(t).replace(/```(\w*)\n?([\s\S]*?)(```|$)/g, (m, l, c) => `
   .replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>').replace(/<pre><code>([\s\S]*?)<\/code><\/pre>/g, (m, c) => `<pre><code>${c.replace(/<br>/g, '\n')}</code></pre>`);
 
 APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', bg: '#7c3aed' }, cat: 'Apps', w: 820, h: 620, run(body, win) {
-  const cfg = () => ({ provider: localStorage.getItem('novaos.aiProvider') || 'local', model: localStorage.getItem('novaos.aiModel') || LOCAL_MODELS[0][0], key: localStorage.getItem('novaos.aiKey') || '', replicateKey: localStorage.getItem('novaos.replicateKey') || '' });
+  const cfg = () => { const saved = localStorage.getItem('novaos.aiProvider') || 'local'; return { provider: ['local', 'image', 'video'].includes(saved) ? saved : 'local', model: localStorage.getItem('novaos.aiModel') || LOCAL_MODELS[0][0] }; };
   let msgs = [];
   try {
     const saved = JSON.parse(localStorage.getItem('novaos.aiChat') || '[]');
     if (Array.isArray(saved)) msgs = saved.filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-40);
   } catch (e) { localStorage.removeItem('novaos.aiChat'); }
   let busy = false, abort = null, engine = null, engineModel = null, requestId = 0;
+  let diffusionModulePromise = null, imagePipeline = null, videoPipeline = null, imagePipelineModel = '', videoPipelineModel = ''; 
+  try { localStorage.removeItem('novaos.aiKey'); localStorage.removeItem('novaos.replicateKey'); } catch {}
   body.innerHTML = `<div class="ai-shell">
     <aside class="ai-sidebar">
       <div class="ai-brand"><span class="ai-brand-mark">✳</span><span>Web-OS <b>Assistant</b></span></div>
@@ -125,27 +114,15 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     chats = chats.slice(0, 30);
     save(); draw();
   };
-  const historyForClaude = () => {
-    const history = msgs.slice(0, -1).filter(m => m && (m.role === 'user' || m.role === 'assistant'))
-      .map(m => ({ role: m.role, content: claudeContent(m) }))
-      .filter(m => Array.isArray(m.content) ? m.content.length > 0 : !!m.content.trim());
-    while (history.length && history[0].role !== 'user') history.shift();
-    while (history.length > 1 && history.at(-1).role === 'assistant') history.pop();
-    return history;
-  };
   const mediaUrls = [];
   const modelName = c => {
-    const list = c.provider === 'image' ? IMAGE_MODELS : c.provider === 'video' ? VIDEO_MODELS : c.provider === 'site' ? SITE_MODELS : LOCAL_MODELS;
+    const list = c.provider === 'image' ? IMAGE_MODELS : c.provider === 'video' ? VIDEO_MODELS : LOCAL_MODELS;
     return (list.find(m => m[0] === c.model) || list[0])[1];
   };
   const who = () => {
     const c = cfg();
-    $a('.ai-who').textContent = c.provider === 'claude' ? '· Claude Opus 5.5 (your API key)'
-      : c.provider === 'image' ? '· Image · ' + modelName(c)
-      : c.provider === 'video' ? '· Video · ' + modelName(c)
-      : c.provider === 'site' ? '· ' + modelName(c) + ' on this site'
-      : '· ' + modelName(c) + ' on this device';
-    $a('.ai-model-name').textContent = c.provider === 'claude' ? 'Claude' : modelName(c);
+    $a('.ai-who').textContent = c.provider === 'image' ? '· Local WebGPU · ' + modelName(c) : c.provider === 'video' ? '· Local WebGPU · ' + modelName(c) : '· ' + modelName(c) + ' on this device';
+    $a('.ai-model-name').textContent = modelName(c);
     ta.placeholder = c.provider === 'image' ? 'Describe an image…' : c.provider === 'video' ? 'Describe a scene to animate…' : 'Message Assistant…';
   };
   const mediaHtml = m => {
@@ -197,13 +174,17 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
   };
   const settings = () => {
     const c = cfg(), box = $a('.ai-settings');
-    const models = c.provider === 'image' ? IMAGE_MODELS : c.provider === 'video' ? VIDEO_MODELS : c.provider === 'site' ? SITE_MODELS : c.provider === 'local' ? LOCAL_MODELS : null;
-    box.innerHTML = `<div class="ai-settings-title"><div><b>Choose a model</b><small>Switch between local, hosted and creative tools.</small></div><button class="icon-btn" data-a="settings-close" title="Close">${glyph('close', 14)}</button></div>
+    const models = c.provider === 'image' ? IMAGE_MODELS : c.provider === 'video' ? VIDEO_MODELS : LOCAL_MODELS;
+    const localInfo = c.provider === 'image'
+      ? 'Runs Bonsai Image locally on your GPU. First use downloads about 3.9 GB; weights are cached in this browser. No prompts or images are sent to an inference server.'
+      : c.provider === 'video'
+        ? 'Runs Wan 2.1 locally on your GPU. First use downloads about 6.7 GB; weights are cached in this browser. Video generation is demanding and may take a long time.'
+        : 'Runs text models locally with WebGPU. Models download once and are cached for later use.';
+    box.innerHTML = `<div class="ai-settings-title"><div><b>Local AI models</b><small>All inference runs on this device. No API keys or cloud generation.</small></div><button class="icon-btn" data-a="settings-close" title="Close">${glyph('close', 14)}</button></div>
       <div class="seg">${AI_PROVIDERS.map(([k, n]) => `<button data-prov="${k}" class="${c.provider === k ? 'on' : ''}">${n}</button>`).join('')}</div>
-      ${models ? `<div class="ai-models">${models.map(([id, n, d]) => `<label><input type="radio" name="aim" value="${id}" ${c.model === id ? 'checked' : ''}><b>${n}</b><small>${d}</small></label>`).join('')}</div>
-        ${(c.provider === 'image' || c.provider === 'video') ? `<label class="field ai-replicate-key">Replicate API token<input type="password" class="ai-replicate-key-input" placeholder="r8_…" value="${esc(c.replicateKey)}" autocomplete="off"></label><p class="small muted">Your token is kept in this browser and sent only to this Web-OS server for the generation request. It is not stored on the server. Replicate usage is billed to your account. <a href="https://replicate.com/account/api-tokens" target="_blank" rel="noopener">Get an API token</a>.</p>${c.provider === 'video' ? '<p class="small muted">MiniMax Video-01 generates a real 6-second video. Add a reference picture above to use image-to-video.</p>' : '<p class="small muted">FLUX.1 Schnell and MiniMax Image-01 are real hosted image-generation models.</p>'}` : `<p class="small muted">${c.provider === 'local' ? 'Runs on your device using WebGPU. Models download once and are cached. Requires several GB of free memory; local models cannot currently read attached pictures.' : 'Hosted text models on this site. No model download required; public queue times may vary.'}</p>`}`
-      : `<label class="field">Anthropic API key<input type="password" class="ai-key" placeholder="sk-ant-…" value="${esc(c.key)}" autocomplete="off"></label>
-        <p class="small muted">Uses Claude Opus 5.5. Get a key at console.anthropic.com. The key is stored only in this browser. Usage is billed to your Anthropic account. Attached pictures are sent with the message so Claude can see them.</p>`}`;
+      <div class="ai-models">${models.map(([id, n, d]) => `<label><input type="radio" name="aim" value="${id}" ${c.model === id ? 'checked' : ''}><b>${n}</b><small>${d}</small></label>`).join('')}</div>
+      <p class="small muted">${localInfo}</p>
+      <p class="small muted">Requires a WebGPU-compatible browser and enough GPU memory. The first model download needs an internet connection; generation itself is local. Downloaded model weights are cached for future sessions.</p>`;
   };
   const push = (role, content) => { msgs.push({ role, content }); draw(); return msgs[msgs.length - 1]; };
   const setBusy = b => { busy = b; const btn = $a('[data-a=send]'); btn.innerHTML = b ? '<span class="ai-stop-square"></span>' : glyph('up', 16); btn.title = b ? 'Stop response' : 'Send message'; btn.setAttribute('aria-label', btn.title); $a('.ai-shell').classList.toggle('ai-busy', b); };
@@ -228,109 +209,89 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     abort = () => engine.interruptGenerate();
     for await (const ch of stream) { out.content += ch.choices[0]?.delta?.content || ''; render(); }
   };
-  const runClaude = async (out, render) => {
-    const c = cfg(); if (!c.key) throw new Error('Add your Anthropic API key in Model first.');
-    let cancelled = false, stream = null;
-    abort = () => { cancelled = true; stream?.abort(); };
-    const { default: Anthropic } = await import(ANTHROPIC_SDK);
-    if (cancelled) throw new DOMException('Aborted', 'AbortError');
-    const client = new Anthropic({ apiKey: c.key, dangerouslyAllowBrowser: true });
-    // Server-side fallback: if Claude Opus 5.5 declines, the API retries on a fallback model in the same call.
-    const messages = historyForClaude().slice(-30);
-    while (messages.length && messages[0].role !== 'user') messages.shift();
-    if (!messages.length || messages[0].role !== 'user') throw new Error('Start a new chat message before using Claude.');
-    stream = client.beta.messages.stream({
-      model: 'claude-opus-5-5', max_tokens: 16000, system: AI_SYSTEM,
-      output_config: { effort: 'medium' }, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
-      messages,
-    });
-    if (cancelled) { stream.abort(); throw new DOMException('Aborted', 'AbortError'); }
-    out.content = '';
-    for await (const ev of stream) {
-      if (cancelled) break;
-      if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') { out.content += ev.delta.text; render(); }
-    }
-    if (cancelled) throw new DOMException('Aborted', 'AbortError');
-    const final = await stream.finalMessage();
-    if (final.stop_reason === 'refusal') out.content += (out.content ? '\n\n' : '') + "_Claude declined to answer this one._";
+  const loadDiffusers = async () => {
+    if (!navigator.gpu) throw new Error('WebGPU is unavailable. Use an up-to-date Chrome or Edge browser with hardware acceleration enabled.');
+    if (!diffusionModulePromise) diffusionModulePromise = import(DIFFUSERS_JS);
+    return diffusionModulePromise;
   };
-  const b64 = bytes => { let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin); };
-  const claudeContent = m => {
-    const images = (m.images || []).flatMap(p => {
-      const bytes = FS.bytes(p), mime = FS.stat(p)?.mime || '';
-      if (!bytes || !/^image\/(jpeg|png|gif|webp)$/.test(mime)) return [];
-      return [{ type: 'image', source: { type: 'base64', media_type: mime, data: b64(bytes) } }];
+  const loadDiffusionPipeline = async (video, out, render) => {
+    const models = video ? VIDEO_MODELS : IMAGE_MODELS;
+    const selected = models.find(m => m[0] === cfg().model) || models[0];
+    const modelId = video ? 'Wan-AI/Wan2.1-T2V-1.3B-Diffusers' : 'prism-ml/bonsai-image-ternary-4B-mlx-2bit';
+    let pipe = video ? videoPipeline : imagePipeline;
+    const loadedModel = video ? videoPipelineModel : imagePipelineModel;
+    if (pipe && loadedModel === modelId) return { pipe, module: await loadDiffusers() };
+    if (pipe) { await pipe.dispose?.(); if (video) videoPipeline = null; else imagePipeline = null; }
+    const mod = await loadDiffusers();
+    const Pipeline = video ? mod.WanPipeline : mod.DiffusionPipeline;
+    out.content = 'Checking WebGPU compatibility…'; render();
+    const support = await Pipeline.checkAvailability(modelId);
+    if (!support.ok) throw new Error(support.reason || 'This GPU cannot run the selected model.');
+    out.content = 'Loading ' + selected[1] + '. The first download is several GB; later runs use the browser cache…'; render();
+    pipe = await Pipeline.from_pretrained(modelId, {
+      device_map: 'cpu',
+      progress_callback: event => {
+        if (event?.component && event?.total) {
+          out.content = 'Downloading ' + event.component + ' · ' + Math.round(100 * event.loaded / event.total) + '%';
+          render();
+        } else if (event?.component) {
+          out.content = 'Preparing ' + event.component + '…'; render();
+        }
+      },
     });
-    if (!images.length) return m.content || '';
-    return [...images, { type: 'text', text: m.content || 'What is in this picture?' }];
-  };
-  const runSite = async (out, render) => {
-    if (msgs.at(-2)?.images?.length) throw new Error('The on-site text models cannot view pictures. Switch to Claude or describe the picture in your message.');
-    const ctl = new AbortController(); abort = () => ctl.abort();
-    out.content = 'Writing…'; render();
-    const style = SITE_MODELS.some(m => m[0] === cfg().model) ? cfg().model : SITE_MODELS[0][0];
-    const turns = msgs.slice(0, -1).slice(-8).map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content || (m.images?.length ? '(a picture was attached)' : '')}`);
-    const prompt = `${AI_SYSTEM}\n\nConversation:\n${turns.join('\n')}\nAssistant:`;
-    out.content = await fetchText(prompt, style, ctl.signal);
+    pipe.enable_model_cpu_offload?.();
+    if (video) { videoPipeline = pipe; videoPipelineModel = modelId; }
+    else { imagePipeline = pipe; imagePipelineModel = modelId; }
+    return { pipe, module: mod };
   };
   const runMedia = async (out, render) => {
-    const c = cfg(), video = c.provider === 'video';
-    if (!c.replicateKey) throw new Error('Add your Replicate API token in Models & tools before generating media.');
-    const selected = (video ? VIDEO_MODELS : IMAGE_MODELS).find(m => m[0] === c.model) || (video ? VIDEO_MODELS[0] : IMAGE_MODELS[0]);
+    const video = cfg().provider === 'video';
     const ask = (msgs.at(-2).content || '').trim() || (video ? 'A cinematic nature scene' : 'A detailed landscape');
     const ctl = new AbortController();
-    let activePredictionId = '';
-    const cancelRemote = () => fetch(BASE + 'api/media?id=' + encodeURIComponent(activePredictionId) + '&action=cancel', { method: 'DELETE', headers: { authorization: 'Bearer ' + c.replicateKey } }).catch(() => {});
-    abort = () => { ctl.abort(); if (activePredictionId) cancelRemote(); };
-    const attachedPath = msgs.at(-2)?.images?.[0];
-    const attachedBytes = attachedPath ? FS.bytes(attachedPath) : null;
-    let imageData = '';
-    if (video && attachedBytes) {
-      let bitmap;
-      try {
-        bitmap = await createImageBitmap(new Blob([attachedBytes], { type: FS.stat(attachedPath)?.mime || 'image/jpeg' }));
-        const scale = Math.min(1, 768 / Math.max(bitmap.width, bitmap.height));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-        canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        let compressed = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.68));
-        if (compressed && compressed.size > 180 * 1024) compressed = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.48));
-        if (!compressed || compressed.size > 190 * 1024) throw new Error('Reference picture is too large after compression.');
-        imageData = 'data:image/jpeg;base64,' + b64(new Uint8Array(await compressed.arrayBuffer()));
-      } finally { bitmap?.close(); }
-    }
-    out.content = video ? 'Starting MiniMax Video-01…' : 'Starting image generation…'; render();
-    const start = await fetch(BASE + 'api/media', {
-      method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + c.replicateKey },
-      body: JSON.stringify({ action: 'start', model: selected[0], prompt: ask, ...(video && imageData ? { image: imageData } : {}) }),
-    });
-    const started = await start.json().catch(() => ({}));
-    if (!start.ok || !started.id) throw new Error(started.error || 'The model could not start this generation.');
-    activePredictionId = started.id;
-    let resultBlob = null, status = 'starting', attempts = 0;
-    while (attempts++ < 180) {
-      if (ctl.signal.aborted) throw new DOMException('Aborted', 'AbortError');
-      await new Promise((resolve, reject) => {
-        const timer = setTimeout(resolve, 4000);
-        ctl.signal.addEventListener('abort', () => { clearTimeout(timer); reject(new DOMException('Aborted', 'AbortError')); }, { once: true });
+    abort = () => ctl.abort();
+    const { pipe, module: mod } = await loadDiffusionPipeline(video, out, render);
+    if (ctl.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    let blob;
+    if (video) {
+      if (typeof VideoEncoder === 'undefined') throw new Error('This browser does not support WebCodecs video export. Use a current version of Chrome or Edge.');
+      out.content = 'Generating video locally on your GPU…'; render();
+      const { frames } = await pipe({
+        prompt: ask,
+        height: 256,
+        width: 416,
+        num_frames: 33,
+        num_inference_steps: 30,
+        guidance_scale: 5,
+        progress_callback: (stage, step, total) => {
+          out.content = stage === 'denoise' ? 'Generating video on your GPU · step ' + step + ' of ' + total : 'Video pipeline · ' + stage;
+          render();
+        },
+        signal: ctl.signal,
       });
-      out.content = (video ? 'Generating real video' : 'Generating image') + ' · ' + status; render();
-      const poll = await fetch(BASE + 'api/media?id=' + encodeURIComponent(started.id) + '&model=' + encodeURIComponent(selected[0]), { signal: ctl.signal, headers: { authorization: 'Bearer ' + c.replicateKey } });
-      const type = poll.headers.get('content-type') || '';
-      if (poll.ok && type.startsWith(video ? 'video/' : 'image/')) { resultBlob = await poll.blob(); status = 'succeeded'; break; }
-      const data = type.includes('application/json') ? await poll.json().catch(() => ({})) : {};
-      if (data.status) status = data.status;
-      if (!poll.ok && poll.status !== 202) throw new Error(data.error || 'The model failed to generate media.');
-      if (status === 'failed' || status === 'canceled') throw new Error(data.error || 'The model did not complete generation.');
+      if (ctl.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+      out.content = 'Encoding your generated frames into MP4…'; render();
+      blob = await mod.export_to_video(frames[0], undefined, 16);
+    } else {
+      out.content = 'Generating image locally on your GPU…'; render();
+      const { images } = await pipe({
+        prompt: ask,
+        height: 512,
+        width: 512,
+        num_inference_steps: 4,
+        progress_callback: (stage, step, total) => {
+          out.content = stage === 'denoise' ? 'Generating image on your GPU · step ' + step + ' of ' + total : 'Image pipeline · ' + stage;
+          render();
+        },
+        signal: ctl.signal,
+      });
+      if (ctl.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+      blob = await images[0].toBlob();
     }
-    if (!resultBlob) throw new Error('Generation is taking longer than expected. Try again.');
-    const ext = video ? '.mp4' : (resultBlob.type.includes('png') ? '.png' : '.webp');
-    const base = (ask.replace(/[^\\w .-]+/g, '').trim().slice(0, 40) || (video ? 'video' : 'image')) + ext;
-    const path = FS.freeName(video ? '/Videos' : '/Pictures', base);
-    FS.writeBytes(path, new Uint8Array(await resultBlob.arrayBuffer()), resultBlob.type || (video ? 'video/mp4' : 'image/webp'));
+    if (!blob) throw new Error('The local model did not return a media file.');
+    const path = FS.freeName(video ? '/Videos' : '/Pictures', (ask.replace(/[^\\w .-]+/g, '').trim().slice(0, 40) || (video ? 'video' : 'image')) + (video ? '.mp4' : '.png'));
+    FS.writeBytes(path, new Uint8Array(await blob.arrayBuffer()), blob.type || (video ? 'video/mp4' : 'image/png'));
     out.media = { kind: video ? 'video' : 'image', path };
-    out.content = (video ? 'Video saved to ' : 'Image saved to ') + path;
+    out.content = (video ? 'Video' : 'Image') + ' generated locally and saved to ' + path;
   };
   const send = async text => {
     text = text.trim();
@@ -362,10 +323,10 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     };
     try {
       const provider = cfg().provider;
-      await (provider === 'claude' ? runClaude : provider === 'site' ? runSite : provider === 'image' || provider === 'video' ? runMedia : runLocal)(out, render);
+      await (provider === 'image' || provider === 'video' ? runMedia : runLocal)(out, render);
     } catch (e) {
-      const m = e?.status === 401 ? 'That API key was rejected. Check it in Model.' : e?.status === 429 ? 'Rate limited — wait a moment and try again.' : e?.name === 'AbortError' || /abort/i.test(e?.message) ? '' : (e?.message || String(e));
-      const statusLine = /^(Making the picture…|Making the clip…|Recording the clip…|Creating a motion clip from a generated still…|Rendering the motion clip…|Drawing\\. This can take a few minutes\\.|Writing…|…)$/;
+      const m = e?.name === 'AbortError' || /abort/i.test(e?.message) ? '' : (e?.message || String(e));
+      const statusLine = /^(Loading .*|Checking WebGPU compatibility…|Generating .*|Encoding .*|Preparing .*|Downloading .*|…)$/;
       if (!m && statusLine.test(out.content)) out.content = '';
       if (m) out.content = (out.content && !statusLine.test(out.content) && !out.content.startsWith('Making ') ? out.content + '\n\n' : '') + '⚠️ ' + m;
     }
@@ -425,7 +386,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     if (a === 'send' && busy) { e.preventDefault(); abort?.(); }
     const p = e.target.closest('[data-prov]'); if (p) {
       localStorage.setItem('novaos.aiProvider', p.dataset.prov);
-      const list = p.dataset.prov === 'image' ? IMAGE_MODELS : p.dataset.prov === 'video' ? VIDEO_MODELS : p.dataset.prov === 'site' ? SITE_MODELS : p.dataset.prov === 'local' ? LOCAL_MODELS : null;
+      const list = p.dataset.prov === 'image' ? IMAGE_MODELS : p.dataset.prov === 'video' ? VIDEO_MODELS : p.dataset.prov === 'local' ? LOCAL_MODELS : null;
       if (list && !list.some(m => m[0] === localStorage.getItem('novaos.aiModel'))) localStorage.setItem('novaos.aiModel', list[0][0]);
       settings(); who(); if (!msgs.length) draw();
     }
@@ -434,9 +395,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
   $a('.ai-chat-search').oninput = renderChatList;
   body.onchange = e => {
     if (e.target.name === 'aim') { localStorage.setItem('novaos.aiModel', e.target.value); who(); }
-    if (e.target.classList.contains('ai-motion')) localStorage.setItem('novaos.aiMotion', e.target.value);
-    if (e.target.classList.contains('ai-key')) { localStorage.setItem('novaos.aiKey', e.target.value.trim()); }
-    if (e.target.classList.contains('ai-replicate-key-input')) { localStorage.setItem('novaos.replicateKey', e.target.value.trim()); }
+
   };
   const onAssistantKey = e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -455,6 +414,6 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
   ta.onpaste = e => { const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/')); if (files.length) { e.preventDefault(); addFiles(files); } };
   ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $a('.ai-send').requestSubmit(); } };
   ta.oninput = () => { ta.style.height = ''; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; };
-  win.cleanup.push(() => { requestId++; save(); pending.splice(0).forEach(p => URL.revokeObjectURL(p.url)); body.removeEventListener('keydown', onAssistantKey); abort?.(); engine?.unload?.(); mediaUrls.splice(0).forEach(u => URL.revokeObjectURL(u)); });
+  win.cleanup.push(() => { requestId++; save(); pending.splice(0).forEach(p => URL.revokeObjectURL(p.url)); body.removeEventListener('keydown', onAssistantKey); abort?.(); engine?.unload?.(); imagePipeline?.dispose?.(); videoPipeline?.dispose?.(); mediaUrls.splice(0).forEach(u => URL.revokeObjectURL(u)); });
   who(); draw(); setTimeout(() => ta.focus());
 } };
