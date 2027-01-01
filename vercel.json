@@ -12,9 +12,6 @@
     "api/generate.js": {
       "maxDuration": 300
     },
-    "api/media.js": {
-      "maxDuration": 300
-    },
     "api/youtube.js": {
       "maxDuration": 60
     }
