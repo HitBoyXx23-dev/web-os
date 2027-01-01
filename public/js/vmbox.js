@@ -99,7 +99,10 @@ const VMBox = {
     if (vm.note) OS.toast(vm.note);
   },
   start(id) {
-    const vm = this.get(id), t = tpl(vm.template);
+    const vm = this.get(id);
+    if (!vm) return OS.toast('That virtual machine no longer exists. Refresh VMBox and try again.');
+    const t = VM_TEMPLATES.find(item => item.id === vm.template);
+    if (!t) return OS.toast('The selected VMBox template is unavailable.');
     if (t.external) { open(BASE + t.external, '_blank'); return; }
     if (t.remote) {
       let endpoint = OS.cfg.vmboxWindows11Url || '';
@@ -115,7 +118,7 @@ const VMBox = {
       return;
     }
     if (this.running.has(id)) return WM.focus(this.running.get(id).id);
-    if (vm.template === 'custom' && vm.source.kind === 'file' && !FS.exists(vm.source.path)) return OS.toast(`The image ${vm.source.path} is missing.`);
+    if (vm.template === 'custom' && (!vm.source || (vm.source.kind === 'file' && !FS.exists(vm.source.path)))) return OS.toast(`The image ${vm.source?.path || '(not selected)'} is missing.`);
     const win = WM.open({ title: `${vm.name} [Running] — VMBox`, icon: vmIconOf(t), w: 900, h: 640, appId: 'vm:' + id, content: (body, w) => VMWindow(body, w, vm) });
     this.running.set(id, win); dispatchEvent(new Event('vmbox-change'));
     win.cleanup.push(() => { this.running.delete(id); setTimeout(() => dispatchEvent(new Event('vmbox-change'))); });
@@ -144,7 +147,11 @@ function VMWindow(body, win, vm) {
   f.onload = async () => {
     let cfg;
     try { await WebProxy.ready().catch(() => {}); cfg = VMBox.config(vm); } catch (e) { return st('Could not start: ' + e.message); }
-    emu = f.contentWindow.boot(cfg);
+    try {
+      if (typeof f.contentWindow.boot !== 'function') throw new Error('The VM emulator did not load. Refresh Web-OS and try again.');
+      emu = f.contentWindow.boot(cfg);
+      if (!emu || typeof emu.add_listener !== 'function') throw new Error('The VM emulator failed to initialize.');
+    } catch (error) { st('Could not start: ' + error.message); return; }
     emu.add_listener('download-progress', x => {
       led.className = 'dot ok'; clearTimeout(ledT); ledT = setTimeout(() => led.className = 'dot', 300);
       if (x.total && x.file_count === 1 && x.loaded < x.total) st(`Loading ${fmtMB(x.loaded)} / ${fmtMB(x.total)}`);
@@ -156,6 +163,7 @@ function VMWindow(body, win, vm) {
     });
     win.cleanup.push(() => { try { emu.destroy(); } catch (e) {} });
   };
+  f.onerror = () => st('The VM emulator page could not be loaded. Check public/vm/run.html and reload Web-OS.');
   body.querySelector('.toolbar').onclick = async e => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a || !emu) return;
     if (a === 'pause') { paused ? emu.run() : emu.stop(); paused = !paused; e.target.closest('button').querySelector('span').textContent = paused ? 'Resume' : 'Pause'; st(paused ? 'Paused' : 'Running'); WM.setTitle(win, `${vm.name} [${paused ? 'Paused' : 'Running'}] — VMBox`); }
@@ -169,12 +177,20 @@ function VMWindow(body, win, vm) {
       c.toBlob(async b => { const p = FS.freeName('/Pictures', `${vm.name} screenshot.png`); FS.writeBytes(p, new Uint8Array(await b.arrayBuffer()), 'image/png'); OS.toast('Saved ' + p); });
     }
     if (a === 'save') {
-      st('Saving state…'); await emu.stop();
-      const s = new Uint8Array(await emu.save_state());
-      if (vm.id.startsWith('tmp')) { OS.toast('This one-off machine can’t save its state.'); return st('Running'); }
-      try { FS.writeBytes(statePath(vm), s, 'application/octet-stream'); VMBox.update(vm.id, { savedAt: Date.now() }); OS.toast(`Saved the state of ${vm.name} (${fmtMB(s.length)})`); }
-      catch (err) { OS.toast('Could not save the state: ' + err.message); }
-      WM.close(win.id);
+      if (vm.id.startsWith('tmp')) return OS.toast('This one-off machine can’t save its state.');
+      st('Saving state…');
+      try {
+        await emu.stop();
+        const s = new Uint8Array(await emu.save_state());
+        FS.writeBytes(statePath(vm), s, 'application/octet-stream');
+        VMBox.update(vm.id, { savedAt: Date.now() });
+        OS.toast(`Saved the state of ${vm.name} (${fmtMB(s.length)})`);
+        WM.close(win.id);
+      } catch (err) {
+        try { emu.run(); } catch (resumeError) {}
+        st('Could not save state');
+        OS.toast('Could not save the state: ' + err.message);
+      }
     }
     if (a === 'off') WM.close(win.id);
   };
