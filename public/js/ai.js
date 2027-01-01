@@ -142,7 +142,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     const c = cfg();
     $a('.ai-who').textContent = c.provider === 'claude' ? '· Claude Opus 5.5 (your API key)'
       : c.provider === 'image' ? '· Image · ' + modelName(c)
-      : c.provider === 'video' ? '· Motion clip · ' + modelName(c)
+      : c.provider === 'video' ? '· Video · ' + modelName(c)
       : c.provider === 'site' ? '· ' + modelName(c) + ' on this site'
       : '· ' + modelName(c) + ' on this device';
     $a('.ai-model-name').textContent = c.provider === 'claude' ? 'Claude' : modelName(c);
@@ -285,7 +285,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     const imageData = attachedBytes ? 'data:' + attachedMime + ';base64,' + b64(attachedBytes) : '';
     out.content = video ? 'Starting MiniMax Video-01…' : 'Starting image generation…'; render();
     const start = await fetch(BASE + 'api/media', {
-      method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json' },
+      method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + c.replicateKey },
       body: JSON.stringify({ action: 'start', model: selected[0], prompt: ask, ...(video && imageData ? { image: imageData } : {}) }),
     });
     const started = await start.json().catch(() => ({}));
@@ -298,7 +298,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
         ctl.signal.addEventListener('abort', () => { clearTimeout(timer); reject(new DOMException('Aborted', 'AbortError')); }, { once: true });
       });
       out.content = (video ? 'Generating real video' : 'Generating image') + ' · ' + Math.min(99, Math.round(attempts / 180 * 100)) + '%'; render();
-      const poll = await fetch(BASE + 'api/media?id=' + encodeURIComponent(started.id) + '&model=' + encodeURIComponent(selected[0]) + '&token=' + encodeURIComponent(c.replicateKey), { signal: ctl.signal });
+      const poll = await fetch(BASE + 'api/media?id=' + encodeURIComponent(started.id) + '&model=' + encodeURIComponent(selected[0]), { signal: ctl.signal, headers: { authorization: 'Bearer ' + c.replicateKey } });
       const type = poll.headers.get('content-type') || '';
       if (poll.ok && type.startsWith(video ? 'video/' : 'image/')) { resultBlob = await poll.blob(); status = 'succeeded'; break; }
       const data = type.includes('application/json') ? await poll.json().catch(() => ({})) : {};
