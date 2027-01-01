@@ -40,21 +40,29 @@ export default class HitBoyTransport {
       console.warn('[HitBoy Proxy] WebSocket connection failed in libcurl.js; retrying with Epoxy.');
       this.backupReady().then(() => {
         if (closed) return;
-        active = this.backup.connect(url, protocols, requestHeaders,
-          value => { opened = true; onopen(value); },
-          data => onmessage(data),
-          (code, reason) => { if (!closed) onclose(code, reason); },
-          error => { if (!closed) onerror(error || 'Epoxy WebSocket connection failed'); }
-        );
+        try {
+          active = this.backup.connect(url, protocols, requestHeaders,
+            value => { opened = true; onopen(value); },
+            data => onmessage(data),
+            (code, reason) => { if (!closed) onclose(code, reason); },
+            error => { if (!closed) onerror(error || 'Epoxy WebSocket connection failed'); }
+          );
+        } catch (error) {
+          if (!closed) onerror(error?.message || 'Epoxy WebSocket fallback failed');
+        }
       }).catch(error => { if (!closed) onerror(error?.message || 'Epoxy WebSocket fallback failed'); });
     };
-    const primary = this.primary.connect(url, protocols, requestHeaders,
-      value => { if (!failedOver && !closed) { opened = true; onopen(value); } },
-      data => { if (!failedOver && !closed) onmessage(data); },
-      (code, reason) => { if (!failedOver && !closed) { if (!opened) backup(); else onclose(code, reason); } },
-      error => { if (!failedOver && !closed) { if (!opened) backup(); else onerror(error); } }
-    );
-    active = primary;
+    try {
+      const primary = this.primary.connect(url, protocols, requestHeaders,
+        value => { if (!failedOver && !closed) { opened = true; onopen(value); } },
+        data => { if (!failedOver && !closed) onmessage(data); },
+        (code, reason) => { if (!failedOver && !closed) { if (!opened) backup(); else onclose(code, reason); } },
+        error => { if (!failedOver && !closed) { if (!opened) backup(); else onerror(error); } }
+      );
+      active = primary;
+    } catch (error) {
+      backup();
+    }
     return [
       data => { if (active && !closed) return active[0](data); },
       (code, reason) => { closed = true; if (active) return active[1](code, reason); }
