@@ -82,15 +82,28 @@ const VMBox = {
     const t = VM_TEMPLATES.find(item => item.id === vm.template);
     if (!t) throw new Error('The selected VMBox template is unavailable.');
     const c = { memory_size: (t.fixedMemory ? t.memory : vm.memory || t.memory) * MB, vga_memory_size: (vm.vram || t.vram || 8) * MB };
+    const exactBuffer = bytes => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
     if (vm.template === 'custom') {
-      const src = vm.source.kind === 'file' ? { buffer: FS.bytes(vm.source.path).buffer } : { url: vm.source.url, async: true, size: vm.source.size || undefined };
+      if (!vm.source || !['file', 'url'].includes(vm.source.kind)) throw new Error('Choose a valid ISO, disk image, or floppy image before starting this VM.');
+      let src;
+      if (vm.source.kind === 'file') {
+        if (!FS.exists(vm.source.path)) throw new Error(`The image ${vm.source.path || '(unknown)'} is missing.`);
+        const bytes = FS.bytes(vm.source.path);
+        if (!bytes?.byteLength) throw new Error('The selected VM image is empty or could not be read.');
+        src = { buffer: exactBuffer(bytes) };
+      } else {
+        let url;
+        try { url = new URL(vm.source.url); } catch { throw new Error('The VM image URL is invalid.'); }
+        if (!['http:', 'https:'].includes(url.protocol)) throw new Error('VM image URLs must use HTTP or HTTPS.');
+        src = { url: url.href, async: true, size: vm.source.size || undefined };
+      }
       const k = vm.source.type || 'cdrom'; c[k] = src;
-      if (vm.source.type === 'hda' && vm.source.kind === 'url' && !vm.source.size) delete c.hda.async;
+      if (k === 'hda' && vm.source.kind === 'url' && !vm.source.size) delete c.hda.async;
     } else Object.assign(c, t.disk());
     if (options.network !== false && vm.network !== false && t.net !== 'none') {
       try { c.net_device = { type: t.net || 'ne2k', relay_url: WebProxy.wispUrl().replace(/^ws(s?):/, 'wisp$1:') }; } catch (e) {}
     }
-    if (FS.exists(statePath(vm))) c.initial_state = { buffer: FS.bytes(statePath(vm)).buffer }; // your saved state wins
+    if (FS.exists(statePath(vm))) c.initial_state = { buffer: exactBuffer(FS.bytes(statePath(vm))) }; // your saved state wins
     if (vm.fresh) delete c.initial_state; // boot from disk, e.g. so Windows sees an extra drive
     return Object.assign(c, vm.extra);
   },
