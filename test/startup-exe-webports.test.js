@@ -35,9 +35,10 @@ test('Assistant JS and CSS assets use the same cache-busted redesign version', (
 });
 
 test('service worker and page migration handshake use the same fresh cache version', () => {
-  assert.match(sw, /const BUILD = 'novaos-v58'/);
-  assert.match(sw, /const CACHE = 'novaos-v58'/);
-  assert.match(os, /const HITBOY_SW_BUILD = 'novaos-v58'/);
+  assert.match(sw, /const BUILD = 'novaos-v59'/);
+  assert.match(sw, /const CACHE = 'novaos-v59'/);
+  assert.match(os, /const HITBOY_SW_BUILD = 'novaos-v59'/);
+  assert.match(index, /js\\/vmbox\\.js\\?v=vmbox-runtime-2/);
 });
 
 test('Working GTA V and WebPorts destinations are listed without experimental labels', () => {
