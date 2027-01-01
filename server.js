@@ -6,7 +6,6 @@ import { handleParty, listRooms } from './party.js';
 import { sendImage } from './lib/generate.js';
 import { isHorde, readJson, sendMoss } from './lib/moss.js';
 import { sendYouTube } from './lib/youtube.js';
-import { handleReplicate } from './lib/replicate.js';
 
 const app = express();
 app.use('/vm/ubuntu24', (req, res, next) => {
@@ -33,8 +32,6 @@ const generate = async (req, res) => {
 app.get('/api/generate', generate);
 app.post('/api/generate', express.json({ limit: '8mb' }), generate);
 app.delete('/api/generate', generate);
-app.get('/api/media', (req, res) => handleReplicate(req, res));
-app.post('/api/media', express.json({ limit: '12mb' }), (req, res) => handleReplicate(req, res));
 app.get('/api/youtube', (req, res) => sendYouTube(req, res));
 app.use(express.static(fileURLToPath(new URL('./public', import.meta.url)), { extensions: ['html'] }));
 
