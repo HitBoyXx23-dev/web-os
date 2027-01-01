@@ -31,7 +31,7 @@ const aiMd = t => esc(t).replace(/```(\w*)\n?([\s\S]*?)(```|$)/g, (m, l, c) => `
   .replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>').replace(/<pre><code>([\s\S]*?)<\/code><\/pre>/g, (m, c) => `<pre><code>${c.replace(/<br>/g, '\n')}</code></pre>`);
 
 APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', bg: '#7c3aed' }, cat: 'Apps', w: 820, h: 620, run(body, win) {
-  const cfg = () => { const saved = localStorage.getItem('novaos.aiProvider') || 'local'; return { provider: ['local', 'image', 'video'].includes(saved) ? saved : 'local', model: localStorage.getItem('novaos.aiModel') || LOCAL_MODELS[0][0] }; };
+  const cfg = () => { const saved = localStorage.getItem('novaos.aiProvider') || 'local'; const provider = ['local', 'image', 'video'].includes(saved) ? saved : 'local'; const models = provider === 'image' ? IMAGE_MODELS : provider === 'video' ? VIDEO_MODELS : LOCAL_MODELS; const model = localStorage.getItem('novaos.aiModel') || ''; return { provider, model: models.some(item => item[0] === model) ? model : models[0][0] }; };
   let msgs = [];
   try {
     const saved = JSON.parse(localStorage.getItem('novaos.aiChat') || '[]');
@@ -231,7 +231,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     pipe = await Pipeline.from_pretrained(modelId, {
       device_map: 'cpu',
       progress_callback: event => {
-        if (event?.component && event?.total) {
+        if (event?.component && event?.total && Number.isFinite(event.loaded)) {
           out.content = 'Downloading ' + event.component + ' · ' + Math.round(100 * event.loaded / event.total) + '%';
           render();
         } else if (event?.component) {
