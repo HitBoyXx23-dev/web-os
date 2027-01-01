@@ -284,8 +284,22 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     abort = () => { ctl.abort(); if (activePredictionId) cancelRemote(); };
     const attachedPath = msgs.at(-2)?.images?.[0];
     const attachedBytes = attachedPath ? FS.bytes(attachedPath) : null;
-    const attachedMime = attachedPath ? (FS.stat(attachedPath)?.mime || 'image/jpeg') : '';
-    const imageData = attachedBytes ? 'data:' + attachedMime + ';base64,' + b64(attachedBytes) : '';
+    let imageData = '';
+    if (video && attachedBytes) {
+      let bitmap;
+      try {
+        bitmap = await createImageBitmap(new Blob([attachedBytes], { type: FS.stat(attachedPath)?.mime || 'image/jpeg' }));
+        const scale = Math.min(1, 768 / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        let compressed = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.68));
+        if (compressed && compressed.size > 180 * 1024) compressed = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.48));
+        if (!compressed || compressed.size > 190 * 1024) throw new Error('Reference picture is too large after compression.');
+        imageData = 'data:image/jpeg;base64,' + b64(new Uint8Array(await compressed.arrayBuffer()));
+      } finally { bitmap?.close(); }
+    }
     out.content = video ? 'Starting MiniMax Video-01…' : 'Starting image generation…'; render();
     const start = await fetch(BASE + 'api/media', {
       method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + c.replicateKey },
