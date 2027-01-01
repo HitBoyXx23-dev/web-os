@@ -23,24 +23,12 @@ const SITE_MODELS = [
   ['mistral', 'Mistral Nemo 12B', 'Longer answers, on this site'],
   ['qwen', 'Qwen 0.8B', 'Fast, on this site'],
 ];
-const MEDIA_MODELS = [
-  ['photo', 'Photo', 'Natural light, sharp detail'],
-  ['illustration', 'Illustration', 'Clean shapes, soft color'],
-  ['poster', 'Poster', 'Bold graphic composition'],
-  ['pixel', 'Pixel', 'Crisp pixel art'],
-  ['uncensored', 'Uncensored', 'Photo, safety filter off'],
-  ['uncensored-anime', 'Uncensored anime', 'Anime, safety filter off'],
-  ['moss', 'MOSS', 'MOSS-Image. Can take a few minutes'],
-  ['flat2d', 'Flat 2D', 'Flat cartoon. Uses an attached picture'],
-  ['nova', 'Nova Anime', 'Anime. Can use an attached picture'],
-  ['juggernaut', 'Juggernaut', 'Photo. Can use an attached picture'],
-  ['dreamshaper', 'Dreamshaper', 'Painted. Can use an attached picture'],
-  ['realistic', 'Realistic', 'Photo. Can use an attached picture'],
-  ['deliberate', 'Deliberate', 'Photo. Can use an attached picture'],
-  ['toon', 'Toon', 'Cartoon. Can use an attached picture'],
-  ['western', 'Western', 'TV cartoon. Can use an attached picture'],
-  ['ghibli', 'Ghibli', 'Soft paint. Can use an attached picture'],
-  ['counterfeit', 'Counterfeit', 'Anime. Can use an attached picture'],
+const IMAGE_MODELS = [
+  ['flux-schnell', 'FLUX.1 Schnell', 'Fast, high-quality text-to-image · Replicate'],
+  ['minimax-image-01', 'MiniMax Image-01', 'Detailed image generation · Replicate'],
+];
+const VIDEO_MODELS = [
+  ['minimax-video-01', 'MiniMax Video-01', 'Real 6-second AI video · text-to-video and image-to-video'],
 ];
 const VIDEO_MOTIONS = [
   ['cinematic', 'Cinematic zoom', 'Slow push-in with a gentle ease'],
@@ -48,7 +36,7 @@ const VIDEO_MOTIONS = [
   ['pan-right', 'Pan right', 'A smooth horizontal camera move'],
   ['zoom-out', 'Pull back', 'A slow cinematic reveal'],
 ];
-const AI_PROVIDERS = [['local', 'On this device'], ['site', 'On this site'], ['claude', 'Claude'], ['image', 'Image'], ['video', 'Motion clip']];
+const AI_PROVIDERS = [['local', 'On this device'], ['site', 'On this site'], ['claude', 'Claude'], ['image', 'Image models'], ['video', 'Video models']];
 const AI_SYSTEM = 'You are the assistant built into HitBoy Web-OS, a desktop that runs in a web browser. Be helpful, friendly and concise. Use Markdown for code.';
 
 // Minimal, safe Markdown: escape everything, then add code blocks, inline code, bold and line breaks.
@@ -56,7 +44,7 @@ const aiMd = t => esc(t).replace(/```(\w*)\n?([\s\S]*?)(```|$)/g, (m, l, c) => `
   .replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>').replace(/<pre><code>([\s\S]*?)<\/code><\/pre>/g, (m, c) => `<pre><code>${c.replace(/<br>/g, '\n')}</code></pre>`);
 
 APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', bg: '#7c3aed' }, cat: 'Apps', w: 820, h: 620, run(body, win) {
-  const cfg = () => ({ provider: localStorage.getItem('novaos.aiProvider') || 'local', model: localStorage.getItem('novaos.aiModel') || LOCAL_MODELS[0][0], key: localStorage.getItem('novaos.aiKey') || '' });
+  const cfg = () => ({ provider: localStorage.getItem('novaos.aiProvider') || 'local', model: localStorage.getItem('novaos.aiModel') || LOCAL_MODELS[0][0], key: localStorage.getItem('novaos.aiKey') || '', replicateKey: localStorage.getItem('novaos.replicateKey') || '' });
   let msgs = [];
   try {
     const saved = JSON.parse(localStorage.getItem('novaos.aiChat') || '[]');
@@ -147,7 +135,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
   };
   const mediaUrls = [];
   const modelName = c => {
-    const list = c.provider === 'image' || c.provider === 'video' ? MEDIA_MODELS : c.provider === 'site' ? SITE_MODELS : LOCAL_MODELS;
+    const list = c.provider === 'image' ? IMAGE_MODELS : c.provider === 'video' ? VIDEO_MODELS : c.provider === 'site' ? SITE_MODELS : LOCAL_MODELS;
     return (list.find(m => m[0] === c.model) || list[0])[1];
   };
   const who = () => {
@@ -209,12 +197,11 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
   };
   const settings = () => {
     const c = cfg(), box = $a('.ai-settings');
-    const models = c.provider === 'image' || c.provider === 'video' ? MEDIA_MODELS : c.provider === 'site' ? SITE_MODELS : c.provider === 'local' ? LOCAL_MODELS : null;
+    const models = c.provider === 'image' ? IMAGE_MODELS : c.provider === 'video' ? VIDEO_MODELS : c.provider === 'site' ? SITE_MODELS : c.provider === 'local' ? LOCAL_MODELS : null;
     box.innerHTML = `<div class="ai-settings-title"><div><b>Choose a model</b><small>Switch between local, hosted and creative tools.</small></div><button class="icon-btn" data-a="settings-close" title="Close">${glyph('close', 14)}</button></div>
       <div class="seg">${AI_PROVIDERS.map(([k, n]) => `<button data-prov="${k}" class="${c.provider === k ? 'on' : ''}">${n}</button>`).join('')}</div>
       ${models ? `<div class="ai-models">${models.map(([id, n, d]) => `<label><input type="radio" name="aim" value="${id}" ${c.model === id ? 'checked' : ''}><b>${n}</b><small>${d}</small></label>`).join('')}</div>
-        ${c.provider === 'video' ? `<label class="ai-motion-field">Motion style<select class="ai-motion">${VIDEO_MOTIONS.map(([id, name, desc]) => `<option value="${id}" ${(localStorage.getItem('novaos.aiMotion') || 'cinematic') === id ? 'selected' : ''}>${name} · ${desc}</option>`).join('')}</select></label><p class="ai-disclaimer">This creates a short animated still image (about 3 seconds), not a true text-to-video model. A real video-model provider is not connected yet.</p>` : ''}
-        <p class="small muted">${c.provider === 'local' ? 'Runs on your device using WebGPU. Models download once and are cached. Requires several GB of free memory; local models cannot currently read attached pictures.' : c.provider === 'site' ? 'Hosted text models on this site. No model download required; public queue times may vary.' : 'Image models run through the connected image-generation services. Results are saved in Files.'}</p>`
+        ${(c.provider === 'image' || c.provider === 'video') ? `<label class="field ai-replicate-key">Replicate API token<input type="password" class="ai-replicate-key-input" placeholder="r8_…" value="${esc(c.replicateKey)}" autocomplete="off"></label><p class="small muted">Your token is kept in this browser and sent only to this Web-OS server for the generation request. It is not stored on the server. Replicate usage is billed to your account. <a href="https://replicate.com/account/api-tokens" target="_blank" rel="noopener">Get an API token</a>.</p>${c.provider === 'video' ? '<p class="small muted">MiniMax Video-01 generates a real 6-second video. Add a reference picture above to use image-to-video.</p>' : '<p class="small muted">FLUX.1 Schnell and MiniMax Image-01 are real hosted image-generation models.</p>'}` : `<p class="small muted">${c.provider === 'local' ? 'Runs on your device using WebGPU. Models download once and are cached. Requires several GB of free memory; local models cannot currently read attached pictures.' : 'Hosted text models on this site. No model download required; public queue times may vary.'}</p>`}`
       : `<label class="field">Anthropic API key<input type="password" class="ai-key" placeholder="sk-ant-…" value="${esc(c.key)}" autocomplete="off"></label>
         <p class="small muted">Uses Claude Opus 5.5. Get a key at console.anthropic.com. The key is stored only in this browser. Usage is billed to your Anthropic account. Attached pictures are sent with the message so Claude can see them.</p>`}`;
   };
@@ -288,32 +275,44 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
   };
   const runMedia = async (out, render) => {
     const c = cfg(), video = c.provider === 'video';
-    if (video && typeof MediaRecorder === 'undefined') throw new Error('This browser cannot record a clip.');
-    const style = MEDIA_MODELS.some(m => m[0] === c.model) ? c.model : 'photo';
-    const size = video ? GEN_SIZES.wide : GEN_SIZES.square;
+    if (!c.replicateKey) throw new Error('Add your Replicate API token in Models & tools before generating media.');
+    const selected = (video ? VIDEO_MODELS : IMAGE_MODELS).find(m => m[0] === c.model) || (video ? VIDEO_MODELS[0] : IMAGE_MODELS[0]);
+    const ask = (msgs.at(-2).content || '').trim() || (video ? 'A cinematic nature scene' : 'A detailed landscape');
     const ctl = new AbortController(); abort = () => ctl.abort();
-    const horde = !!HORDE_IMAGE[style];
-    out.content = horde ? 'Drawing. This can take a few minutes.' : video ? 'Creating a motion clip from a generated still…' : 'Making the picture…'; render();
-    const ask = (msgs.at(-2).content || '').trim() || 'A picture';
-    let picture;
-    if (horde) {
-      const shot = msgs.at(-2)?.images?.[0];
-      const bytes = shot ? FS.bytes(shot) : null;
-      const attachedBlob = bytes ? new Blob([bytes], { type: 'image/jpeg' }) : null;
-      picture = await fetchHorde(ask, style, size, attachedBlob, ctl.signal);
-    } else {
-      const seed = Math.floor(Math.random() * 1e9);
-      picture = await fetchPicture(genSrc(ask, { style, width: size[0], height: size[1], seed }), ctl.signal);
+    const attachedPath = msgs.at(-2)?.images?.[0];
+    const attachedBytes = attachedPath ? FS.bytes(attachedPath) : null;
+    const attachedMime = attachedPath ? (FS.stat(attachedPath)?.mime || 'image/jpeg') : '';
+    const imageData = attachedBytes ? 'data:' + attachedMime + ';base64,' + b64(attachedBytes) : '';
+    out.content = video ? 'Starting MiniMax Video-01…' : 'Starting image generation…'; render();
+    const start = await fetch(BASE + 'api/media', {
+      method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'start', model: selected[0], prompt: ask, ...(video && imageData ? { image: imageData } : {}) }),
+    });
+    const started = await start.json().catch(() => ({}));
+    if (!start.ok || !started.id) throw new Error(started.error || 'The model could not start this generation.');
+    let resultBlob = null, status = 'starting', attempts = 0;
+    while (attempts++ < 180) {
+      if (ctl.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(resolve, 4000);
+        ctl.signal.addEventListener('abort', () => { clearTimeout(timer); reject(new DOMException('Aborted', 'AbortError')); }, { once: true });
+      });
+      out.content = (video ? 'Generating real video' : 'Generating image') + ' · ' + Math.min(99, Math.round(attempts / 180 * 100)) + '%'; render();
+      const poll = await fetch(BASE + 'api/media?id=' + encodeURIComponent(started.id) + '&model=' + encodeURIComponent(selected[0]) + '&token=' + encodeURIComponent(c.replicateKey), { signal: ctl.signal });
+      const type = poll.headers.get('content-type') || '';
+      if (poll.ok && type.startsWith(video ? 'video/' : 'image/')) { resultBlob = await poll.blob(); status = 'succeeded'; break; }
+      const data = type.includes('application/json') ? await poll.json().catch(() => ({})) : {};
+      if (data.status) status = data.status;
+      if (!poll.ok && poll.status !== 202) throw new Error(data.error || 'The model failed to generate media.');
+      if (status === 'failed' || status === 'canceled') throw new Error(data.error || 'The model did not complete generation.');
     }
-    let blob = picture.blob;
-    try {
-      if (video) { out.content = 'Rendering the motion clip…'; render(); blob = await recordClip([picture.frame], ctl.signal, localStorage.getItem('novaos.aiMotion') || 'cinematic'); }
-    } finally { picture.frame.close(); }
-    const base = (ask.replace(/[^\w .-]+/g, '').trim().slice(0, 40) || (video ? 'clip' : 'picture')) + (video ? '.webm' : '.jpg');
+    if (!resultBlob) throw new Error('Generation is taking longer than expected. Try again.');
+    const ext = video ? '.mp4' : (resultBlob.type.includes('png') ? '.png' : '.webp');
+    const base = (ask.replace(/[^\\w .-]+/g, '').trim().slice(0, 40) || (video ? 'video' : 'image')) + ext;
     const path = FS.freeName(video ? '/Videos' : '/Pictures', base);
-    FS.writeBytes(path, new Uint8Array(await blob.arrayBuffer()), blob.type || (video ? 'video/webm' : 'image/jpeg'));
+    FS.writeBytes(path, new Uint8Array(await resultBlob.arrayBuffer()), resultBlob.type || (video ? 'video/mp4' : 'image/webp'));
     out.media = { kind: video ? 'video' : 'image', path };
-    out.content = 'Saved to ' + path;
+    out.content = (video ? 'Video saved to ' : 'Image saved to ') + path;
   };
   const send = async text => {
     text = text.trim();
@@ -408,7 +407,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     if (a === 'send' && busy) { e.preventDefault(); abort?.(); }
     const p = e.target.closest('[data-prov]'); if (p) {
       localStorage.setItem('novaos.aiProvider', p.dataset.prov);
-      const list = p.dataset.prov === 'image' || p.dataset.prov === 'video' ? MEDIA_MODELS : p.dataset.prov === 'site' ? SITE_MODELS : p.dataset.prov === 'local' ? LOCAL_MODELS : null;
+      const list = p.dataset.prov === 'image' ? IMAGE_MODELS : p.dataset.prov === 'video' ? VIDEO_MODELS : p.dataset.prov === 'site' ? SITE_MODELS : p.dataset.prov === 'local' ? LOCAL_MODELS : null;
       if (list && !list.some(m => m[0] === localStorage.getItem('novaos.aiModel'))) localStorage.setItem('novaos.aiModel', list[0][0]);
       settings(); who(); if (!msgs.length) draw();
     }
@@ -419,6 +418,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
     if (e.target.name === 'aim') { localStorage.setItem('novaos.aiModel', e.target.value); who(); }
     if (e.target.classList.contains('ai-motion')) localStorage.setItem('novaos.aiMotion', e.target.value);
     if (e.target.classList.contains('ai-key')) { localStorage.setItem('novaos.aiKey', e.target.value.trim()); }
+    if (e.target.classList.contains('ai-replicate-key-input')) { localStorage.setItem('novaos.replicateKey', e.target.value.trim()); }
   };
   const onAssistantKey = e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
