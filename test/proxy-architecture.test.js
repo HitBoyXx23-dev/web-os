@@ -225,7 +225,7 @@ test('Vercel serves COOP and COEP headers across the whole Web-OS origin', () =>
 
 test('HitBoy transport falls back when the primary WebSocket connect throws synchronously', async () => {
   const source = transport
-    .replace(/^import .*;\\n/gm, '')
+    .replace(/^import .*;\\r?\\n/gm, '')
     .replace('export default class HitBoyTransport', 'class HitBoyTransport');
   class Primary {
     async init() {}
@@ -252,7 +252,7 @@ test('HitBoy transport falls back when the primary WebSocket connect throws sync
 
 test('HitBoy transport reports a synchronous Epoxy fallback failure instead of leaving a pending socket', async () => {
   const source = transport
-    .replace(/^import .*;\\n/gm, '')
+    .replace(/^import .*;\\r?\\n/gm, '')
     .replace('export default class HitBoyTransport', 'class HitBoyTransport');
   class Primary {
     async init() {}
