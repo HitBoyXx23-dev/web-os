@@ -315,7 +315,7 @@ APPS.assistant = ALL_APPS.assistant = { name: 'Assistant', icon: { mono: 'AI', b
         const timer = setTimeout(resolve, 4000);
         ctl.signal.addEventListener('abort', () => { clearTimeout(timer); reject(new DOMException('Aborted', 'AbortError')); }, { once: true });
       });
-      out.content = (video ? 'Generating real video' : 'Generating image') + ' · ' + Math.min(99, Math.round(attempts / 180 * 100)) + '%'; render();
+      out.content = (video ? 'Generating real video' : 'Generating image') + ' · ' + status; render();
       const poll = await fetch(BASE + 'api/media?id=' + encodeURIComponent(started.id) + '&model=' + encodeURIComponent(selected[0]), { signal: ctl.signal, headers: { authorization: 'Bearer ' + c.replicateKey } });
       const type = poll.headers.get('content-type') || '';
       if (poll.ok && type.startsWith(video ? 'video/' : 'image/')) { resultBlob = await poll.blob(); status = 'succeeded'; break; }
