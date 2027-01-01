@@ -222,6 +222,58 @@ test('Vercel serves COOP and COEP headers across the whole Web-OS origin', () =>
   assert.ok(globalHeaders.some(h => h.key === 'Cross-Origin-Embedder-Policy' && h.value === 'credentialless'));
   assert.match(sw, /if \(req\.mode !== 'navigate' \|\| res\.type === 'opaque'\) return res/);
 });
+
+test('HitBoy transport falls back when the primary WebSocket connect throws synchronously', async () => {
+  const source = transport
+    .replace(/^import .*;\\n/gm, '')
+    .replace('export default class HitBoyTransport', 'class HitBoyTransport');
+  class Primary {
+    async init() {}
+    connect() { throw new Error('primary sync failure'); }
+  }
+  class Backup {
+    async init() {}
+    connect(_url, _protocols, _headers, onopen) {
+      onopen('backup-open');
+      return [() => {}, () => {}];
+    }
+  }
+  const HitBoyTransport = runInNewContext(source + '\\nHitBoyTransport', {
+    LibcurlClient: Primary,
+    EpoxyTransport: Backup,
+    console: { warn() {} },
+  });
+  const instance = new HitBoyTransport({ wisp: 'wss://relay.example/' });
+  const opened = await new Promise((resolve, reject) => {
+    instance.connect('wss://target.example/', [], {}, resolve, () => {}, () => {}, reject);
+  });
+  assert.equal(opened, 'backup-open');
+});
+
+test('HitBoy transport reports a synchronous Epoxy fallback failure instead of leaving a pending socket', async () => {
+  const source = transport
+    .replace(/^import .*;\\n/gm, '')
+    .replace('export default class HitBoyTransport', 'class HitBoyTransport');
+  class Primary {
+    async init() {}
+    connect() { throw new Error('primary sync failure'); }
+  }
+  class Backup {
+    async init() {}
+    connect() { throw new Error('backup sync failure'); }
+  }
+  const HitBoyTransport = runInNewContext(source + '\\nHitBoyTransport', {
+    LibcurlClient: Primary,
+    EpoxyTransport: Backup,
+    console: { warn() {} },
+  });
+  const instance = new HitBoyTransport({ wisp: 'wss://relay.example/' });
+  const error = await new Promise(resolve => {
+    instance.connect('wss://target.example/', [], {}, () => {}, () => {}, () => {}, resolve);
+  });
+  assert.equal(error, 'backup sync failure');
+});
+
 test('HitBoy transport retries failed WebSocket connects through Epoxy', () => {
   assert.match(transport, /this\.primary\.connect\(/);
   assert.match(transport, /this\.backupReady\(\)/);
