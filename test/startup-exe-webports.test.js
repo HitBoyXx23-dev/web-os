@@ -38,7 +38,7 @@ test('service worker and page migration handshake use the same fresh cache versi
   assert.match(sw, /const BUILD = 'novaos-v59'/);
   assert.match(sw, /const CACHE = 'novaos-v59'/);
   assert.match(os, /const HITBOY_SW_BUILD = 'novaos-v59'/);
-  assert.match(index, /js\\/vmbox\\.js\\?v=vmbox-runtime-2/);
+  assert.ok(index.includes('js/vmbox.js?v=vmbox-runtime-2'));
 });
 
 test('Working GTA V and WebPorts destinations are listed without experimental labels', () => {
