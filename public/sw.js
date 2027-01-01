@@ -33,8 +33,8 @@ async function ensureScramjetConfig() {
   return scramjetConfigPending;
 }
 
-const BUILD = 'novaos-v58';
-const CACHE = 'novaos-v58';
+const BUILD = 'novaos-v59';
+const CACHE = 'novaos-v59';
 const CACHE_MAX_ENTRIES = 180;
 const BASE = new URL('./', self.location).pathname;
 // Small core needed to boot offline, including the HitBoy rewriter; everything else is cached the first time it's used.
