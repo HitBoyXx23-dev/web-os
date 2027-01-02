@@ -147,7 +147,11 @@ async function hitboyFetch(event) {
   if (!target) return new Response('HitBoy Proxy could not resolve this asset URL. Reload the proxied page and try again.', { status: 400, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   const req = event.request;
   const headers = { 'user-agent': HB_UA, accept: req.headers.get('accept') || '*/*', 'accept-language': req.headers.get('accept-language') || 'en-US,en;q=0.9' };
-  const range = req.headers.get('range'); if (range) headers.range = range;
+  // Preserve byte-range and cache validators for streaming, seeking, and resumable transfers.
+  for (const name of ['range', 'if-range', 'if-none-match', 'if-modified-since', 'if-match', 'if-unmodified-since']) {
+    const value = req.headers.get(name);
+    if (value) headers[name] = value;
+  }
   const ctype = req.headers.get('content-type'); if (ctype) headers['content-type'] = ctype;
   try { headers.referer = target.origin + '/'; } catch (e) {}
   let body;
