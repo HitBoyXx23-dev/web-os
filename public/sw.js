@@ -4,7 +4,7 @@
 // 4. Offline cache for the OS itself.
 importScripts('scram/scramjet.all.js');
 importScripts('baremux/index.js');
-importScripts('hitboy/engine.js');
+importScripts('hitboy/engine.js?v=ws-compat-1');
 
 const { ScramjetServiceWorker } = $scramjetLoadWorker();
 const scramjet = new ScramjetServiceWorker();
