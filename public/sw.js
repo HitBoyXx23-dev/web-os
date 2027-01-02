@@ -155,8 +155,7 @@ async function hitboyFetch(event) {
   let lastErr;
   for (let attempt = 0; attempt < 6; attempt++) {
     try {
-      const client = scramjet.client;
-      if (!client) throw new Error('Scramjet BareMux client was not initialized.');
+      const client = getHitBoyClient();
       const res = await client.fetch(target.href, { method: req.method, headers, body, redirect: 'follow' });
       const finalURL = res.finalURL || target.href;
       return HitBoyProxy.rewriteResponse(res, finalURL, self.location.origin + BASE, req.destination);
