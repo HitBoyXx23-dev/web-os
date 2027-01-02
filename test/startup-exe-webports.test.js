@@ -35,9 +35,9 @@ test('Assistant JS and CSS assets use the same cache-busted redesign version', (
 });
 
 test('service worker and page migration handshake use the same fresh cache version', () => {
-  assert.match(sw, /const BUILD = 'novaos-v59'/);
-  assert.match(sw, /const CACHE = 'novaos-v59'/);
-  assert.match(os, /const HITBOY_SW_BUILD = 'novaos-v59'/);
+  assert.match(sw, /const BUILD = 'novaos-v60'/);
+  assert.match(sw, /const CACHE = 'novaos-v60'/);
+  assert.match(os, /const HITBOY_SW_BUILD = 'novaos-v60'/);
   assert.ok(index.includes('js/vmbox.js?v=vmbox-runtime-2'));
 });
 
