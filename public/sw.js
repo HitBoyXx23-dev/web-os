@@ -127,9 +127,17 @@ const FRAME_GUARD = `<script>(function(){try{var w=window,base=new URL("./",w.lo
 
 const HB_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
-// Reuse Scramjet's own BareClient. It is initialized by ScramjetServiceWorker and
-// resolves ports through BareMux's official getPort protocol. Maintaining a second
-// custom port bridge caused two incompatible discovery paths to compete.
+// HitBoy owns a separate BareClient instance. Both engines share the configured
+// BareMux transport and Wisp relay, but HitBoy does not depend on Scramjet's controller
+// or its private client state to fetch documents and assets.
+let hitboyClient = null;
+function getHitBoyClient() {
+  if (!hitboyClient) {
+    if (!self.BareMux?.BareClient) throw new Error('BareMux is unavailable in the service worker.');
+    hitboyClient = new BareMux.BareClient(BASE + 'baremux/worker.js');
+  }
+  return hitboyClient;
+}
 async function hitboyFetch(event) {
   let referrerUrl = event.request.referrer || '';
   if (!referrerUrl && event.clientId) {
