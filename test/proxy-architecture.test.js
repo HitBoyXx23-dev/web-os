@@ -380,8 +380,16 @@ test('Proxied popup links are opened as tabs inside the Web-OS browser', () => {
 test('HitBoy proxy resolves root-relative and module assets using the proxied page referrer', () => {
   assert.match(engine, /function targetOf\(requestUrl, base, referrerUrl\)/);
   assert.match(engine, /const remoteReferrer = targetOf\(referrer\.href, base\)/);
+  assert.match(engine, /new URL\(rest, remoteReferrer\)/);
   assert.match(sw, /HitBoyProxy\.targetOf\(event\.request\.url, BASE, referrerUrl\)/);
   assert.match(sw, /self\.clients\.get\(event\.clientId\)/);
+  const context = { URL, location: { href: 'https://webos.test/' } };
+  runInNewContext(engine, context, { filename: 'hitboy/engine.js', timeout: 1000 });
+  const documentUrl = 'https://webos.test/hb/' + encodeURIComponent('https://example.com/dir/page.html');
+  const relative = context.HitBoyProxy.targetOf('https://webos.test/hb/assets/app.js', '/', documentUrl);
+  const rootRelative = context.HitBoyProxy.targetOf('https://webos.test/hb/%2Fassets%2Froot.js', '/', documentUrl);
+  assert.equal(relative.href, 'https://example.com/dir/assets/app.js');
+  assert.equal(rootRelative.href, 'https://example.com/assets/root.js');
 });
 
 test('HitBoy Proxy WebSockets expose native event-handler properties and stay on the proxy transport', () => {
