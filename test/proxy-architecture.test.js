@@ -455,3 +455,57 @@ test('HitBoy response rewriting passes binary media bodies through without text 
   assert.deepEqual(Array.from(new Uint8Array(await output.arrayBuffer())), [0, 1, 2, 255]);
   assert.equal(output.headers.get('content-type'), 'application/octet-stream');
 });
+
+test('HitBoy transport starts in Epoxy-only mode when libcurl initialization fails', async () => {
+  const source = transport
+    .replace(/^import .*;\r?\n/gm, '')
+    .replace('export default class HitBoyTransport', 'class HitBoyTransport');
+  class Primary {
+    async init() { throw new Error('libcurl unavailable'); }
+    async request() { throw new Error('primary must not be called'); }
+    connect() { throw new Error('primary must not be called'); }
+  }
+  class Backup {
+    constructor() { this.initCount = 0; }
+    async init() { this.initCount++; }
+    async request() { return 'epoxy-response'; }
+    connect(_url, _protocols, _headers, onopen) {
+      onopen('epoxy-open');
+      return [() => {}, () => {}];
+    }
+  }
+  const HitBoyTransport = runInNewContext(source + '\\nHitBoyTransport', {
+    LibcurlClient: Primary,
+    EpoxyTransport: Backup,
+    console: { warn() {} },
+  });
+  const instance = new HitBoyTransport({ wisp: 'wss://relay.example/' });
+  await instance.init();
+  assert.equal(instance.ready, true);
+  assert.equal(instance.primaryReady, false);
+  assert.equal(await instance.request({ host: 'target.example' }, 'GET', null, {}, null), 'epoxy-response');
+  assert.equal(instance.backup.initCount, 1);
+});
+
+test('HitBoy transport retries Epoxy initialization after a transient failure', async () => {
+  const source = transport
+    .replace(/^import .*;\r?\n/gm, '')
+    .replace('export default class HitBoyTransport', 'class HitBoyTransport');
+  class Primary { async init() {} }
+  class Backup {
+    constructor() { this.initCount = 0; }
+    async init() {
+      this.initCount++;
+      if (this.initCount === 1) throw new Error('temporary relay failure');
+    }
+  }
+  const HitBoyTransport = runInNewContext(source + '\\nHitBoyTransport', {
+    LibcurlClient: Primary,
+    EpoxyTransport: Backup,
+    console: { warn() {} },
+  });
+  const instance = new HitBoyTransport({ wisp: 'wss://relay.example/' });
+  await assert.rejects(instance.backupReady(), /temporary relay failure/);
+  await instance.backupReady();
+  assert.equal(instance.backup.initCount, 2);
+});
