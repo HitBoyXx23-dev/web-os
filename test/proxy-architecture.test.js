@@ -381,3 +381,15 @@ test('HitBoy proxy resolves root-relative and module assets using the proxied pa
   assert.match(sw, /HitBoyProxy\.targetOf\(event\.request\.url, BASE, referrerUrl\)/);
   assert.match(sw, /self\.clients\.get\(event\.clientId\)/);
 });
+
+test('HitBoy Proxy WebSockets expose native event-handler properties and stay on the proxy transport', () => {
+  assert.match(engine, /socket\.addEventListener\(type, function \(event\)/);
+  for (const type of ['open', 'message', 'error', 'close']) {
+    assert.ok(engine.includes("Object.defineProperty(socket, 'on" + type + "'"));
+  }
+  assert.match(engine, /HBWS\.prototype = Object\.create\(BareMux\.BareWebSocket\.prototype\)/);
+  assert.match(engine, /typeof socket\.protocols === 'string'/);
+  assert.doesNotMatch(engine, /WebSocket bridge unavailable; using the browser connection/);
+  assert.match(index, /hitboy\/engine\.js\?v=ws-compat-1/);
+  assert.match(sw, /const BUILD = 'novaos-v60'/);
+});
