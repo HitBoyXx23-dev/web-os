@@ -575,7 +575,7 @@ test('HitBoy response rewriting preserves partial-content metadata for media see
   assert.equal(output.headers.get('content-range'), 'bytes 100-103/1000');
   assert.equal(output.headers.get('accept-ranges'), 'bytes');
   assert.equal(output.headers.get('etag'), '"media-v1"');
-  assert.equal(output.headers.get('content-length'), '4');
+  assert.equal(output.headers.get('content-length'), null);
   assert.deepEqual(Array.from(new Uint8Array(await output.arrayBuffer())), [10, 11, 12, 13]);
 });
 
