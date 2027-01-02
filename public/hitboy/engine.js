@@ -227,50 +227,47 @@
           var abs;
           try { abs = new URL(url, pageUrl).href; } catch (e) { return new RealWS(url, protocols); }
           if (!/^wss?:/i.test(abs)) return new RealWS(url, protocols);
-          try {
-            hbSocketClient = hbSocketClient || new BareMux.BareClient(originBase + 'baremux/worker.js');
-            var socket = hbSocketClient.createWebSocket(abs, protocols);
-            // BareMux.BareWebSocket is an EventTarget, but unlike the browser's
-            // WebSocket it does not implement the onopen/onmessage properties.
-            // Many sites (including older players and chat clients) still use them.
-            try { Object.setPrototypeOf(socket, HBWS.prototype); } catch (e) {}
-            var handlers = { open: null, message: null, error: null, close: null };
-            ['open', 'message', 'error', 'close'].forEach(function (type) {
-              socket.addEventListener(type, function (event) {
-                var handler = handlers[type];
-                if (typeof handler === 'function') handler.call(socket, event);
-              });
-              Object.defineProperty(socket, 'on' + type, {
-                configurable: true,
-                enumerable: true,
-                get: function () { return handlers[type]; },
-                set: function (value) { handlers[type] = typeof value === 'function' ? value : null; }
-              });
+          hbSocketClient = hbSocketClient || new BareMux.BareClient(originBase + 'baremux/worker.js');
+          var socket = hbSocketClient.createWebSocket(abs, protocols);
+          // BareMux.BareWebSocket is an EventTarget, but unlike the browser's
+          // WebSocket it does not implement the onopen/onmessage properties.
+          // Many sites (including older players and chat clients) still use them.
+          try { Object.setPrototypeOf(socket, HBWS.prototype); } catch (e) {}
+          var handlers = { open: null, message: null, error: null, close: null };
+          ['open', 'message', 'error', 'close'].forEach(function (type) {
+            socket.addEventListener(type, function (event) {
+              var handler = handlers[type];
+              if (typeof handler === 'function') handler.call(socket, event);
             });
-            Object.defineProperty(socket, 'binaryType', {
+            Object.defineProperty(socket, 'on' + type, {
               configurable: true,
               enumerable: true,
-              get: function () { return socket._hbBinaryType || 'blob'; },
-              set: function (value) {
-                if (value === 'blob' || value === 'arraybuffer') socket._hbBinaryType = value;
-              }
+              get: function () { return handlers[type]; },
+              set: function (value) { handlers[type] = typeof value === 'function' ? value : null; }
             });
-            Object.defineProperty(socket, 'bufferedAmount', {
-              configurable: true, enumerable: true, get: function () { return 0; }
-            });
-            Object.defineProperty(socket, 'extensions', {
-              configurable: true, enumerable: true, get: function () { return ''; }
-            });
-            Object.defineProperty(socket, 'protocol', {
-              configurable: true, enumerable: true,
-              get: function () { return Array.isArray(socket.protocols) ? (socket.protocols[0] || '') : ''; }
-            });
-            return socket;
-          }
-          catch (e) {
-            console.warn('[HitBoy Proxy] WebSocket bridge unavailable; using the browser connection:', e);
-            return new RealWS(url, protocols);
-          }
+          });
+          Object.defineProperty(socket, 'binaryType', {
+            configurable: true,
+            enumerable: true,
+            get: function () { return socket._hbBinaryType || 'blob'; },
+            set: function (value) {
+              if (value === 'blob' || value === 'arraybuffer') socket._hbBinaryType = value;
+            }
+          });
+          Object.defineProperty(socket, 'bufferedAmount', {
+            configurable: true, enumerable: true, get: function () { return 0; }
+          });
+          Object.defineProperty(socket, 'extensions', {
+            configurable: true, enumerable: true, get: function () { return ''; }
+          });
+          Object.defineProperty(socket, 'protocol', {
+            configurable: true, enumerable: true,
+            get: function () {
+              return typeof socket.protocols === 'string' ? socket.protocols
+                : Array.isArray(socket.protocols) ? (socket.protocols[0] || '') : '';
+            }
+          });
+          return socket;
         };
         HBWS.prototype = Object.create(BareMux.BareWebSocket.prototype);
         HBWS.prototype.constructor = HBWS;
