@@ -41,7 +41,8 @@ export default class HitBoyTransport {
     if (this.primaryReady && !this.useBackup.has(remote.host)) {
       try { return await this.primary.request(remote, method, body, headers, signal); }
       catch (err) {
-        if (signal?.aborted || !replayable(body)) throw err;
+        const retryableMethod = /^(GET|HEAD|OPTIONS)$/i.test(method);
+        if (signal?.aborted || !retryableMethod || !replayable(body)) throw err;
         console.warn(`[HitBoy Proxy] ${remote.host}: ${err.message} — retrying with Epoxy`);
       }
     }
