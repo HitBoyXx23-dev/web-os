@@ -97,14 +97,16 @@ test('Assistant fills the native window body without nested page scrolling', () 
 });
 
 
-test('HitBoy and Scramjet use BareMux official service-worker port discovery', () => {
+test('HitBoy and Scramjet use separate BareMux clients over the configured shared transport', () => {
   assert.match(browser, /prepareBareMux\(\)/);
   assert.match(os, /await WebProxy\.prepareBareMux\(\)/);
-  assert.match(sw, /const client = scramjet\.client/);
+  assert.match(sw, /function getHitBoyClient\(\)/);
+  assert.match(sw, /new BareMux\.BareClient\(BASE \+ 'baremux\/worker\.js'\)/);
+  assert.match(sw, /const client = getHitBoyClient\(\)/);
+  assert.equal(sw.includes('const client = scramjet.client'), false);
   assert.equal(sw.includes('sharedBareClient'), false);
   assert.equal(sw.includes('hitboy:request-baremux-port'), false);
   assert.equal(sw.includes('function pingBareMuxPort'), false);
-  assert.equal(sw.includes('async function hitboyClient()'), false);
   assert.match(browser, /await this\.prepareBareMux\(\);[\s\S]*?await navigator\.serviceWorker\.register/);
   assert.match(browser, /new BareMux\.BareMuxConnection\(workerUrl\)/);
 });
