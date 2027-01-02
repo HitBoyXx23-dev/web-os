@@ -152,6 +152,12 @@ async function hitboyFetch(event) {
     const value = req.headers.get(name);
     if (value) headers[name] = value;
   }
+  // Forward application-level credentials explicitly supplied by the proxied page.
+  // Never forward the Web-OS origin's ambient Cookie, Origin, Host, or browser security headers.
+  for (const name of ['authorization', 'x-api-key', 'x-csrf-token', 'x-xsrf-token', 'x-requested-with']) {
+    const value = req.headers.get(name);
+    if (value) headers[name] = value;
+  }
   const ctype = req.headers.get('content-type'); if (ctype) headers['content-type'] = ctype;
   try { headers.referer = target.origin + '/'; } catch (e) {}
   let body;
