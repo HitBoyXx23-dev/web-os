@@ -585,3 +585,12 @@ test('HitBoy service worker forwards range and conditional request validators', 
   }
   assert.match(sw, /headers\[name\] = value/);
 });
+
+test('HitBoy service worker forwards explicit app auth headers without ambient browser credentials', () => {
+  for (const name of ['authorization', 'x-api-key', 'x-csrf-token', 'x-xsrf-token', 'x-requested-with']) {
+    assert.ok(sw.includes("'" + name + "'"), 'missing app request header: ' + name);
+  }
+  assert.doesNotMatch(sw, /req\.headers\.get\(['"]cookie['"]\)/);
+  assert.doesNotMatch(sw, /headers\.cookie\s*=/);
+  assert.doesNotMatch(sw, /headers\.origin\s*=/);
+});
