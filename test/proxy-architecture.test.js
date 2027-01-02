@@ -474,7 +474,7 @@ test('HitBoy transport starts in Epoxy-only mode when libcurl initialization fai
       return [() => {}, () => {}];
     }
   }
-  const HitBoyTransport = runInNewContext(source + '\\nHitBoyTransport', {
+  const HitBoyTransport = runInNewContext(source + '\nHitBoyTransport', {
     LibcurlClient: Primary,
     EpoxyTransport: Backup,
     console: { warn() {} },
@@ -499,7 +499,7 @@ test('HitBoy transport retries Epoxy initialization after a transient failure', 
       if (this.initCount === 1) throw new Error('temporary relay failure');
     }
   }
-  const HitBoyTransport = runInNewContext(source + '\\nHitBoyTransport', {
+  const HitBoyTransport = runInNewContext(source + '\nHitBoyTransport', {
     LibcurlClient: Primary,
     EpoxyTransport: Backup,
     console: { warn() {} },
