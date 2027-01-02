@@ -594,3 +594,26 @@ test('HitBoy service worker forwards explicit app auth headers without ambient b
   assert.doesNotMatch(sw, /headers\.cookie\s*=/);
   assert.doesNotMatch(sw, /headers\.origin\s*=/);
 });
+
+test('HitBoy response rewriting never applies remote cookies to the Web-OS origin', async () => {
+  const context = { URL, Headers, Response };
+  runInNewContext(engine, context, { filename: 'hitboy/engine.js', timeout: 1000 });
+  const input = new Response('<html><body>remote page</body></html>', {
+    headers: {
+      'content-type': 'text/html',
+      'set-cookie': 'session=secret; Domain=example.com; Path=/; HttpOnly',
+      'clear-site-data': '"cookies", "storage"',
+    },
+  });
+  const output = await context.HitBoyProxy.rewriteResponse(input, 'https://example.com/', 'https://webos.test/', 'document');
+  assert.equal(output.headers.get('set-cookie'), null);
+  assert.equal(output.headers.get('set-cookie2'), null);
+  assert.equal(output.headers.get('clear-site-data'), null);
+});
+
+test('HitBoy response header denylist documents isolated remote cookie handling', () => {
+  assert.match(engine, /per-remote-origin cookie jar/);
+  for (const name of ['set-cookie', 'set-cookie2', 'clear-site-data']) {
+    assert.ok(engine.includes("'" + name + "'"), 'missing protected response header: ' + name);
+  }
+});
