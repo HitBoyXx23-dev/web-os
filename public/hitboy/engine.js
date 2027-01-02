@@ -30,7 +30,7 @@
       const referrer = new URL(referrerUrl, root.location && root.location.href);
       const remoteReferrer = targetOf(referrer.href, base);
       if (!remoteReferrer) return null;
-      const remote = new URL('/' + rest.replace(/^\/+/, ''), remoteReferrer);
+      const remote = new URL(rest, remoteReferrer);
       remote.search = u.search;
       return remote;
     } catch (e) { return null; }
