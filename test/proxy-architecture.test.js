@@ -403,3 +403,55 @@ test('HitBoy Proxy WebSockets expose native event-handler properties and stay on
   assert.match(index, /hitboy\/engine\.js\?v=ws-compat-1/);
   assert.match(sw, /const BUILD = 'novaos-v60'/);
 });
+
+test('HitBoy response rewriting proxies HTML assets and preserves document status', async () => {
+  const context = { URL, Headers, Response };
+  runInNewContext(engine, context, { filename: 'hitboy/engine.js', timeout: 1000 });
+  const input = new Response('<html><head></head><body><img src="/img/logo.png"><script src="/app.js"></script><a href="/login">Login</a></body></html>', {
+    status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-length': '150' }
+  });
+  const output = await context.HitBoyProxy.rewriteResponse(input, 'https://example.com/docs/page', 'https://webos.test/', 'document');
+  const html = await output.text();
+  assert.equal(output.status, 200);
+  assert.match(html, /https:\/\/webos\.test\/hb\//);
+  assert.match(html, /img%2Flogo\.png|%2Fimg%2Flogo\.png/);
+  assert.match(html, /app\.js/);
+  assert.match(html, /login/);
+  assert.match(html, /baremux\/index\.js/);
+  assert.equal(output.headers.get('content-length'), null);
+  assert.match(output.headers.get('content-type'), /text\/html/);
+});
+
+test('HitBoy response rewriting proxies CSS imports and background assets', async () => {
+  const context = { URL, Headers, Response };
+  runInNewContext(engine, context, { filename: 'hitboy/engine.js', timeout: 1000 });
+  const input = new Response('@import "./theme.css"; .hero{background:url("../img/hero.webp")}', {
+    headers: { 'content-type': 'text/css' }
+  });
+  const output = await context.HitBoyProxy.rewriteResponse(input, 'https://example.com/css/site.css', 'https://webos.test/', 'style');
+  const css = await output.text();
+  assert.match(css, /hb\//);
+  assert.match(css, /theme\.css/);
+  assert.match(css, /hero\.webp/);
+  assert.match(output.headers.get('content-type'), /text\/css/);
+});
+
+test('HitBoy response rewriting keeps redirects inside the proxy route', async () => {
+  const context = { URL, Headers, Response };
+  runInNewContext(engine, context, { filename: 'hitboy/engine.js', timeout: 1000 });
+  const input = new Response(null, { status: 302, headers: { location: '../account/login?next=%2Fhome' } });
+  const output = await context.HitBoyProxy.rewriteResponse(input, 'https://example.com/auth/start', 'https://webos.test/', 'document');
+  assert.equal(output.status, 302);
+  assert.match(output.headers.get('location'), /^https:\/\/webos\.test\/hb\//);
+  assert.match(decodeURIComponent(output.headers.get('location')), /https:\/\/example\.com\/account\/login\?next=/);
+});
+
+test('HitBoy response rewriting passes binary media bodies through without text conversion', async () => {
+  const context = { URL, Headers, Response };
+  runInNewContext(engine, context, { filename: 'hitboy/engine.js', timeout: 1000 });
+  const bytes = new Uint8Array([0, 1, 2, 255]);
+  const input = new Response(bytes, { headers: { 'content-type': 'application/octet-stream' } });
+  const output = await context.HitBoyProxy.rewriteResponse(input, 'https://example.com/video.bin', 'https://webos.test/', 'video');
+  assert.deepEqual(Array.from(new Uint8Array(await output.arrayBuffer())), [0, 1, 2, 255]);
+  assert.equal(output.headers.get('content-type'), 'application/octet-stream');
+});
