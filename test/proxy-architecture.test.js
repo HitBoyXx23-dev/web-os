@@ -509,3 +509,49 @@ test('HitBoy transport retries Epoxy initialization after a transient failure', 
   await instance.backupReady();
   assert.equal(instance.backup.initCount, 2);
 });
+
+test('HitBoy transport does not retry POST requests after an ambiguous primary failure', async () => {
+  const source = transport
+    .replace(/^import .*;\r?\n/gm, '')
+    .replace('export default class HitBoyTransport', 'class HitBoyTransport');
+  class Primary {
+    async init() {}
+    async request() { throw new Error('connection lost after send'); }
+  }
+  class Backup {
+    constructor() { this.requests = 0; }
+    async init() {}
+    async request() { this.requests++; return 'must-not-run'; }
+  }
+  const HitBoyTransport = runInNewContext(source + '\nHitBoyTransport', {
+    LibcurlClient: Primary, EpoxyTransport: Backup, console: { warn() {} },
+    Blob, ArrayBuffer, URLSearchParams, FormData,
+  });
+  const instance = new HitBoyTransport({ wisp: 'wss://relay.example/' });
+  await instance.init();
+  await assert.rejects(instance.request({ host: 'target.example' }, 'POST', 'payment=1', {}, null), /connection lost after send/);
+  assert.equal(instance.backup.requests, 0);
+});
+
+test('HitBoy transport retries GET requests through Epoxy after a primary failure', async () => {
+  const source = transport
+    .replace(/^import .*;\r?\n/gm, '')
+    .replace('export default class HitBoyTransport', 'class HitBoyTransport');
+  class Primary {
+    async init() {}
+    async request() { throw new Error('primary unavailable'); }
+  }
+  class Backup {
+    constructor() { this.requests = 0; }
+    async init() {}
+    async request() { this.requests++; return 'fallback-response'; }
+  }
+  const HitBoyTransport = runInNewContext(source + '\nHitBoyTransport', {
+    LibcurlClient: Primary, EpoxyTransport: Backup, console: { warn() {} },
+    Blob, ArrayBuffer, URLSearchParams, FormData,
+  });
+  const instance = new HitBoyTransport({ wisp: 'wss://relay.example/' });
+  await instance.init();
+  assert.equal(await instance.request({ host: 'target.example' }, 'GET', null, {}, null), 'fallback-response');
+  assert.equal(instance.backup.requests, 1);
+});
