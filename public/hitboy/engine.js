@@ -328,7 +328,9 @@
     return out;
   }
 
-  const DROP = ['content-security-policy', 'content-security-policy-report-only', 'x-frame-options', 'content-length', 'content-encoding', 'strict-transport-security', 'report-to', 'nel', 'permissions-policy', 'x-content-type-options'];
+  // Remote cookie and site-clearing headers must never be applied to the Web-OS origin.
+  // A per-remote-origin cookie jar is intentionally separate future work.
+  const DROP = ['content-security-policy', 'content-security-policy-report-only', 'x-frame-options', 'content-length', 'content-encoding', 'strict-transport-security', 'report-to', 'nel', 'permissions-policy', 'x-content-type-options', 'set-cookie', 'set-cookie2', 'clear-site-data'];
 
   async function rewriteResponse(res, finalURL, originBase, dest) {
     const headers = new Headers();
