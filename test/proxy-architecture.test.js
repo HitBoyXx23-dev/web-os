@@ -555,3 +555,33 @@ test('HitBoy transport retries GET requests through Epoxy after a primary failur
   assert.equal(await instance.request({ host: 'target.example' }, 'GET', null, {}, null), 'fallback-response');
   assert.equal(instance.backup.requests, 1);
 });
+
+test('HitBoy response rewriting preserves partial-content metadata for media seeking', async () => {
+  const context = { URL, Headers, Response };
+  runInNewContext(engine, context, { filename: 'hitboy/engine.js', timeout: 1000 });
+  const bytes = new Uint8Array([10, 11, 12, 13]);
+  const input = new Response(bytes, {
+    status: 206,
+    headers: {
+      'content-type': 'video/mp4',
+      'content-range': 'bytes 100-103/1000',
+      'accept-ranges': 'bytes',
+      'content-length': '4',
+      etag: '"media-v1"',
+    },
+  });
+  const output = await context.HitBoyProxy.rewriteResponse(input, 'https://example.com/video.mp4', 'https://webos.test/', 'video');
+  assert.equal(output.status, 206);
+  assert.equal(output.headers.get('content-range'), 'bytes 100-103/1000');
+  assert.equal(output.headers.get('accept-ranges'), 'bytes');
+  assert.equal(output.headers.get('etag'), '"media-v1"');
+  assert.equal(output.headers.get('content-length'), '4');
+  assert.deepEqual(Array.from(new Uint8Array(await output.arrayBuffer())), [10, 11, 12, 13]);
+});
+
+test('HitBoy service worker forwards range and conditional request validators', () => {
+  for (const name of ['range', 'if-range', 'if-none-match', 'if-modified-since', 'if-match', 'if-unmodified-since']) {
+    assert.ok(sw.includes("'" + name + "'"), 'missing forwarded request header: ' + name);
+  }
+  assert.match(sw, /headers\[name\] = value/);
+});
